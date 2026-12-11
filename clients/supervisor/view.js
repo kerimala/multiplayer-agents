@@ -288,5 +288,5 @@ el("file").onchange = async e => {
     if (request === id) el("error").textContent = "Could not load " + file.name + ". " + error.message + " Previous replay retained.";
   }
 };
-el("reset").onclick = () => { request++; load(el("sample").textContent.trim(), "Sample recording"); };
+el("reset").onclick = () => { request++; load(el("sample").textContent.trim(), el("sample").dataset.title || "Sample recording"); };
 el("reset").click();

@@ -1,4 +1,5 @@
 """Run both shipped clients against a fresh Unix broker without network access."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -46,6 +47,8 @@ def transport(args):
     if account == "mpviewer" and command == "replay":
         return Path("source.jsonl").read_bytes()
     if account == "mpjoin":
+        if command == "inbox":
+            return request(actor, sys.stdin.readline().rstrip("\n"), "inbox.sock")
         return request(actor, command)
     raise ValueError("unexpected test request")
 
@@ -96,6 +99,36 @@ def exercise(folder, drops):
     print("PASS · Both clients finished, reconnect preserved the trace and changed bytes were rejected.")
 
 
+def check_inbox(folder):
+    node = shutil.which("node")
+
+    def exchange(actor, *args, text=None):
+        output = subprocess.run(
+            [node, ROOT / "clients/room/inbox.mjs", *args], input=text, text=True,
+            env={"PATH": str(folder), "HOME": str(folder), "TMPDIR": str(folder),
+                 "MP_HOST": "local.invalid", "TEST_ACTOR": actor, "TEST_PYTHON": sys.executable,
+                 "TEST_DRIVER": str(Path(__file__).resolve())},
+            cwd=folder, stdout=subprocess.PIPE, timeout=15, check=True)
+        return json.loads(output.stdout)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = exchange("supervisor", "list")
+        if first["items"]:
+            raise RuntimeError("fresh inbox is not empty")
+        waiting = pool.submit(exchange, "supervisor", "wait", str(first["cursor"]))
+        exchange("runtime", "send", "review", "supervisor", text="Check the example")
+        if waiting.result()["items"][0]["id"] != "review":
+            raise RuntimeError("no correlated handoff")
+        exchange("supervisor", "claim", "review")
+        exchange("runtime", "idea", "demo", text="One click demo")
+        exchange("supervisor", "reply", "review", text="Verified")
+        snapshot = exchange("runtime", "list")
+        answered, queued = snapshot["items"]
+        if answered["reply"] != "Verified" or queued["owner"] is not None or queued["id"] != "demo":
+            raise RuntimeError("an incoming idea disrupted the handoff")
+        print("PASS · Addressed request, claim and reply with a new idea queued during the task.")
+
+
 def main(drops):
     binary = ROOT / "target/debug/multiplayer-room"
     # Keep the absolute socket name below the Unix limit even on macOS runners.
@@ -109,6 +142,13 @@ def main(drops):
                         raise RuntimeError("room did not start")
                     time.sleep(0.02)
                 exercise(folder, drops)
+                if not drops:
+                    with subprocess.Popen([binary, "inbox", ROOT / "examples/room.json", "inbox.sock", folder],
+                                          cwd=folder) as inbox:
+                        try:
+                            check_inbox(folder)
+                        finally:
+                            inbox.terminate()
             finally:
                 host.terminate()
 
