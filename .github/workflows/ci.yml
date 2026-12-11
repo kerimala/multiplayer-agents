@@ -64,6 +64,7 @@ jobs:
           cargo +stable build --release --locked
           binary=target/release/multiplayer
           if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
+          python scripts/test_collect_preview.py
           python scripts/package.py --binary "$binary"
           python scripts/dashboard.py
           cd dist
