@@ -1,0 +1,19 @@
+[package]
+name = "multiplayer-agents"
+version = "0.1.0"
+edition = "2024"
+description = "Local task coordination for teams of coding agents"
+license = "Apache-2.0"
+repository = "https://github.com/kerimala/multiplayer-agents"
+publish = false
+
+[[bin]]
+name = "multiplayer"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"

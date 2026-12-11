@@ -1,0 +1,16 @@
+name: Bug report
+description: Share a minimal reproduction with synthetic data.
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction
+      description: Include the commit, OS, command and smallest synthetic plan. Remove credentials and private data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

@@ -1,0 +1,16 @@
+name: Feature proposal
+description: Describe a team workflow and a measurable outcome.
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What should the team be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How would we know it works?
+      description: Include permission boundaries and expected behavior if a worker disconnects.
+    validations:
+      required: true

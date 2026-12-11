@@ -1,0 +1,19 @@
+{
+  "lease_ms": 1500,
+  "max_attempts": 3,
+  "agents": [
+    {"id":"atlas", "developer":"dev-a", "capabilities":["build"]},
+    {"id":"nova", "developer":"dev-b", "capabilities":["build","package"]},
+    {"id":"pico", "developer":"dev-c", "capabilities":["build"]},
+    {"id":"iris", "developer":"dev-a", "capabilities":["audit"]},
+    {"id":"sage", "developer":"dev-d", "capabilities":["audit"]}
+  ],
+  "tasks": [
+    {"id":"pages", "requires":"build"},
+    {"id":"navigation", "requires":"build"},
+    {"id":"search", "requires":"build"},
+    {"id":"links", "requires":"audit", "needs":["pages","navigation"]},
+    {"id":"coverage", "requires":"audit", "needs":["pages","search"]},
+    {"id":"package", "requires":"package", "needs":["links","coverage"]}
+  ]
+}
