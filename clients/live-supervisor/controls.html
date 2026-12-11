@@ -1,0 +1,29 @@
+<section id="session" aria-label="Local session">
+  <div id="connect">
+    <h1>Connect to a local run</h1>
+    <p>Paste a viewer or operator token from the terminal. The token stays in this tab until you disconnect or reload.</p>
+    <div class="actions">
+      <input id="token" aria-label="Session token" type="password" placeholder="Session token" autocomplete="off" spellcheck="false">
+      <button id="join">Connect</button>
+    </div>
+  </div>
+  <div id="session-bar" hidden>
+    <div class="actions">
+      <strong id="role"></strong>
+      <span id="phase" role="status"></span>
+      <span class="spacer"></span>
+      <button id="disconnect">Disconnect</button>
+    </div>
+    <div id="operator" hidden>
+      <p>Pause blocks new assignments. Active tasks can finish. Stop ends the run for everyone.</p>
+      <div class="actions">
+        <button data-op="start">Start run</button>
+        <button data-op="pause">Pause assignments</button>
+        <button data-op="resume">Resume</button>
+        <button data-op="stop">Stop run</button>
+      </div>
+    </div>
+    <small>Playback and disconnecting affect only this tab.</small>
+  </div>
+  <span id="connection" role="alert"></span>
+</section>
