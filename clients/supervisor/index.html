@@ -22,6 +22,14 @@
     <div class="heading"><h1 id="name"></h1><span id="status" role="status"></span></div>
     <div id="summary"></div>
     <div id="warnings" role="status"></div>
+    <details id="receipt" hidden>
+      <summary>Compare recording · SHA-256</summary>
+      <p>Compare the original file with the fingerprint from your teammate. Matching bytes alone do not prove who sent a file.</p>
+      <code id="digest"></code>
+      <label for="expected">Expected SHA-256</label>
+      <input id="expected" placeholder="Paste 64 hexadecimal characters" maxlength="96" spellcheck="false" autocomplete="off">
+      <strong id="comparison" role="status"></strong>
+    </details>
     <div class="board">
       <div>
         <section>

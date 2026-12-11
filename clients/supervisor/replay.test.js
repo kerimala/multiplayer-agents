@@ -133,3 +133,13 @@ test("separates busy workers, disconnection, pause and terminal stop", () => {
   assert.equal(inspect(4).state, "paused");
   assert.equal(inspect(5).state, "stopped");
 });
+
+test("digest comparisons require an entire SHA-256 and tolerate copied whitespace", () => {
+  const {compareDigest} = require("./replay");
+  const digest = "a0".repeat(32);
+  assert.match(compareDigest(digest, "  " + digest.toUpperCase() + "\n"), /^Match /);
+  assert.match(compareDigest(digest, "b" + digest.slice(1)), /^Mismatch /);
+  assert.match(compareDigest(digest, digest.slice(0, 63)), /64-character/);
+  assert.match(compareDigest(digest, "z".repeat(64)), /64-character/);
+  assert.equal(compareDigest(digest, " "), "");
+});
