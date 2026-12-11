@@ -1,14 +1,29 @@
 # Multiplayer Agents
 
-**Give a team of coding agents one shared plan.** Each developer chooses which agents to bring and what they may do. Tasks move between available agents as dependencies clear.
+[![CI](https://github.com/kerimala/multiplayer-agents/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kerimala/multiplayer-agents/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-31548a)](LICENSE)
 
-[First experiment](#first-experiment) · [Protocol](docs/protocol.md) · [Roadmap](PLAN.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Coordinate a team of coding agents from one task graph.** Describe the work, list each agent's capabilities, and let the Rust scheduler assign ready tasks, recover dropped work and route results to the next agents.
 
-> **In development** · The first milestone is a local Rust runtime. Remote rooms and model integrations are on the roadmap.
+[Quickstart](#quickstart) · [Local protocol](docs/protocol.md) · [Roadmap](PLAN.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-## First experiment
+> **Developer preview** · The scheduler and local host work today. The demo uses built-in Rust workers. Live model adapters, remote team rooms and a supervisor interface are in development or planned.
 
-Three agents build separate parts of a documentation site. Two more check the result. A worker drops out mid-task. A teammate takes over, and the original worker sends a late result. Only the current result should reach the release step.
+## Quickstart
+
+Install [stable Rust](https://rustup.rs/), then run the example from source.
+
+```sh
+git clone https://github.com/kerimala/multiplayer-agents.git
+cd multiplayer-agents
+cargo run --locked -- demo
+```
+
+The first build downloads dependencies. The demo itself runs offline without provider keys, Docker or a server.
+
+### Watch a worker drop out
+
+Five agents across four example developers build a documentation bundle. Three start in parallel. The demo holds back the first worker's reply until its lease expires. Another agent takes over, and both checks receive the replacement's result.
 
 ```mermaid
 flowchart LR
@@ -20,14 +35,50 @@ flowchart LR
     coverage --> pack
 ```
 
-The arrows describe dependencies between tasks. A developer can bring multiple agents, and a single agent can do different kinds of work throughout a run. A team can also spend an entire run building in parallel without a separate review phase.
+```text
+07  atlas      × pages lease expired
+08  nova       → pages  (attempt 2)
+09  discarded late reply · stale_attempt
+10  nova       ✓ pages
+11  iris       → links  (attempt 1)
+12  sage       → coverage  (attempt 1)
+```
 
-## Design
+The diagram shows tasks. The team decides who can take them. One developer can bring several agents, one agent can contribute to several stages, and a plan can consist entirely of parallel implementation work.
 
-- **Ready work moves automatically.** A completed task makes its results available to all its dependents.
-- **Ownership has a deadline.** Every assignment carries an attempt number. A late reply cannot replace a newer result.
-- **Control stays local.** Agent capabilities describe scheduling preferences. Each developer's machine must independently enforce what an agent can access.
+## Use the CLI
 
-## Contributing
+```sh
+# Save the generated pages, navigation and search index to a new file
+cargo run --locked -- demo --output target/site.json
 
-Start with the [work board](COLLABORATION.md) to find an open task and the [event contract](docs/protocol.md) to build against. The project is licensed under [Apache 2.0](LICENSE).
+# Record events for a local supervisor or replay tool
+cargo run --locked -- demo --jsonl > target/events.jsonl
+
+# Validate the example team and its dependencies
+cargo run --locked -- check examples/site.json
+
+# Drive the scheduler with a recorded host session in a POSIX shell
+cargo run --locked -- run examples/site.json < examples/commands.jsonl
+```
+
+To install the binary locally, run `cargo install --locked --path .` and use `multiplayer demo`.
+
+## Build a host
+
+Start with the [example plan](examples/site.json) and the [JSON Lines protocol](docs/protocol.md). The host reads assignments, routes each one to a worker and sends back an opaque result reference. The scheduler checks the task, worker, attempt and deadline before releasing any dependent work.
+
+| The runtime handles | The host handles |
+| --- | --- |
+| Checking the graph for cycles and missing capabilities | Authenticating developers and authorizing workers |
+| Matching available agents to ready tasks | Running tools and isolating workspaces |
+| Expiring leases and rejecting late results | Validating and storing artifacts |
+| Sequencing events, pausing and stopping assignments | Enforcing budgets and cancelling external work |
+
+Each process runs one in-memory plan. Keep its input private to a trusted local host. The current limits are 256 agents and 1,024 tasks per plan. See the [security policy](SECURITY.md) before connecting an adapter.
+
+## Contribute
+
+Find an open workstream on the [contributor board](COLLABORATION.md). The [test suite](tests) covers the public event fixture, capability matching, lost workers, stale results and a full-size plan. Read the [contribution guide](CONTRIBUTING.md) for local checks and review expectations.
+
+Licensed under [Apache 2.0](LICENSE).

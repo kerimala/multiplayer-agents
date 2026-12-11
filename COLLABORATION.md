@@ -4,8 +4,8 @@ Use this board while the team builds the runtime. Keep one row per workstream. C
 
 | Workstream | Owner | Status | Scope and handoff |
 | --- | --- | --- | --- |
-| Rust runtime | @kerimala | In progress | `src/`, `tests/`, `Cargo.*` and `examples/`. Task graph, event stream, lease recovery and CLI. |
-| Supervisor client | Open for @Joelmd-fontys | Ready to claim | `clients/supervisor/`. Build a local timeline and task view using the [fixture](docs/fixtures/events.jsonl). No backend required to start. |
+| Rust runtime | @kerimala | Local runtime ready | [352b6a6](https://github.com/kerimala/multiplayer-agents/commit/352b6a6) · Run `cargo test --locked` and `cargo run --locked -- demo --jsonl`. Ownership covers `src/`, `tests/`, `Cargo.*` and `examples/`. |
+| Supervisor client | Open for @Joelmd-fontys | Ready to claim | `clients/supervisor/`. Build a local timeline and task view using the [fixture](docs/fixtures/events.jsonl). Generate a five-agent recording with `cargo run --locked -- demo --jsonl > target/events.jsonl` after the first build. |
 | Integration | Open | After both | Replay the live CLI output through the client. Verify late results never replace the displayed winner. |
 
 ## Supervisor client handoff

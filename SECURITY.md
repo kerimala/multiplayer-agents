@@ -2,6 +2,8 @@
 
 Report suspected vulnerabilities through [GitHub private vulnerability reporting](https://github.com/kerimala/multiplayer-agents/security/advisories/new). Include a minimal reproduction, the affected commit and the impact. Remove credentials, project data and personal information. Please keep reports private while maintainers investigate.
 
+See the [threat model](docs/threat-model.md) for the trust boundaries, mitigations and remaining risks.
+
 ## Scope
 
 Development takes place on `main`. There are no supported stable releases. Use disposable, synthetic data during development.
