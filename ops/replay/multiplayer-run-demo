@@ -1,0 +1,10 @@
+#!/bin/sh
+# The service sets WorkingDirectory to its private state directory.
+set -eu
+umask 027
+tmp=$(/usr/bin/mktemp .replay.XXXXXXXX)
+trap '/usr/bin/rm -f -- "$tmp"' EXIT
+/usr/local/bin/multiplayer demo --jsonl > "$tmp"
+test -s "$tmp"
+/usr/bin/chmod 0640 "$tmp"
+/usr/bin/mv -fT -- "$tmp" latest.jsonl

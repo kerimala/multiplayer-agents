@@ -1,0 +1,10 @@
+#!/bin/sh
+# Login shell for the viewer account. SSH supplies the forced command after -c.
+# Never evaluate a client-supplied command or accept a path.
+set -eu
+if [ "$#" -ne 2 ] || [ "$1" != -c ] || [ "$2" != replay ] ||
+   [ "${SSH_ORIGINAL_COMMAND:-}" != replay ]; then
+    echo 'Only the replay command is available.' >&2
+    exit 64
+fi
+exec /usr/bin/cat /var/lib/multiplayer-demo/latest.jsonl
