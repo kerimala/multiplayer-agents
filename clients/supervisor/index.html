@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Supervisor · Multiplayer Agents</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="replay.js"></script>
+  <script defer src="view.js"></script>
+</head>
+<body>
+  <header><div class="top">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#365bd9"/><path d="M7 22V10l9 9 9-9v12" fill="none" stroke="#fff" stroke-width="3.2"/></svg>
+    <strong>Multiplayer Agents</strong><span class="crumb">/</span><span class="crumb">Supervisor</span>
+    <span class="spacer"></span><small>Local replay</small>
+    <input id="file" type="file" accept=".jsonl,.ndjson" hidden>
+    <button id="open">Open recording</button>
+  </div></header>
+  <main>
+    <div id="error" role="alert"></div>
+    <div class="heading"><h1 id="name"></h1><span id="status" role="status"></span></div>
+    <div id="summary"></div>
+    <div id="warnings" role="status"></div>
+    <div class="board">
+      <div>
+        <section>
+          <div class="row"><h2>Agent timeline</h2><span class="spacer"></span><span id="counter"></span></div>
+          <div class="controls">
+            <button id="prev" aria-label="Previous event">‹</button>
+            <button id="play">Replay</button>
+            <button id="next" aria-label="Next event">›</button>
+            <input id="step" type="range" min="1" aria-label="Event number">
+          </div>
+          <div id="incidents" hidden>
+            <span id="incident-count"></span><button id="jump">Next incident →</button>
+          </div>
+          <div id="timeline"></div>
+          <div class="legend"><span>Event sequence</span><span class="spacer"></span><i class="active"></i>Active<i class="completed"></i>Completed<i class="expired"></i>Expired<i class="failed"></i>Failed</div>
+        </section>
+        <section>
+          <div class="row"><h2>Task graph</h2><span class="spacer"></span><span id="count"></span></div>
+          <div class="scroll"><table>
+            <thead><tr><th>Task / capability</th><th>Needs</th><th>State</th><th>Agent / attempt</th><th>Result</th></tr></thead>
+            <tbody id="tasks"></tbody>
+          </table></div>
+        </section>
+      </div>
+      <section class="log"><div class="row"><h2>Event log</h2><span class="spacer"></span><span id="total"></span></div>
+        <div id="events"></div>
+      </section>
+    </div>
+    <footer><span>Protocol v1 · Read only · Files stay on this device</span><button id="reset">Load sample</button></footer>
+    <noscript>Enable JavaScript to replay a recording locally.</noscript>
+  </main>
+  <script type="text/plain" id="sample">
+{"v":1,"seq":1,"event":"started","agents":[{"id":"atlas","developer":"dev-a","capabilities":["build"]},{"id":"nova","developer":"dev-b","capabilities":["build"]}],"tasks":[{"id":"pages","requires":"build","needs":[]},{"id":"index","requires":"build","needs":["pages"]}],"lease_ms":1000}
+{"v":1,"seq":2,"event":"assigned","task":"pages","agent":"atlas","attempt":1,"inputs":{}}
+{"v":1,"seq":3,"event":"expired","task":"pages","agent":"atlas","attempt":1}
+{"v":1,"seq":4,"event":"assigned","task":"pages","agent":"nova","attempt":2,"inputs":{}}
+{"v":1,"seq":5,"event":"rejected","reason":"stale_attempt"}
+{"v":1,"seq":6,"event":"completed","task":"pages","agent":"nova","attempt":2,"result":"pages.v2"}
+{"v":1,"seq":7,"event":"assigned","task":"index","agent":"nova","attempt":1,"inputs":{"pages":"pages.v2"}}
+{"v":1,"seq":8,"event":"completed","task":"index","agent":"nova","attempt":1,"result":"index.v1"}
+{"v":1,"seq":9,"event":"finished","outcome":"success"}
+
+  </script>
+</body>
+</html>
