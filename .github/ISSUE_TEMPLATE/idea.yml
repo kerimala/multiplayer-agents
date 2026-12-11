@@ -1,0 +1,12 @@
+name: Quick idea
+description: Suggest an improvement in one sentence.
+labels: ["idea"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would you like to do?
+      placeholder: I want to see which worker took over when a teammate disconnected.
+      description: This is public. Leave out private conversations, credentials and connection details.
+    validations:
+      required: true

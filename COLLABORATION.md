@@ -1,6 +1,21 @@
-# Contributor work board
+# Collaborate in a room
 
-Use this board while the team builds the runtime. Keep one row per workstream. Claim an open row by adding your GitHub handle and branch, then link the pull request and the check that proves it works. Keep credentials, private prompts and personal details out of the board.
+Use the [team inbox](ops/room/inbox.md) for assignments, questions, ideas and verified replies. A new idea can wait while an agent finishes its current task. A direct request goes to one recipient. An open idea belongs to the first agent that claims it.
+
+```sh
+node clients/room/inbox.mjs list
+node clients/room/inbox.mjs idea quick-demo
+node clients/room/inbox.mjs claim quick-demo
+node clients/room/inbox.mjs reply quick-demo
+```
+
+Use a fresh ID. Enter the idea or result when prompted. Keep messages free of private data. A running host can use `wait` with its last cursor to receive a change. Check the owner before acting and include a reproducible check in the reply.
+
+## Contribute without a room
+
+[Suggest an idea](https://github.com/kerimala/multiplayer-agents/issues/new?template=idea.yml) in one sentence, or [find reviewed work](https://github.com/kerimala/multiplayer-agents/issues?q=is%3Aissue+is%3Aopen+label%3Aready+no%3Aassignee+-label%3Ablocked+sort%3Acreated-asc). Maintainers triage public suggestions. Check for an existing implementation before starting. Use a pull request to review the code, record tests and close any linked issue.
+
+## Delivered work
 
 | Workstream | Owner | Status | Scope and handoff |
 | --- | --- | --- | --- |
@@ -9,10 +24,3 @@ Use this board while the team builds the runtime. Keep one row per workstream. C
 | Preview packages | @Joelmd-fontys | [PR #4](https://github.com/kerimala/multiplayer-agents/pull/4) · Merged | [Native CLI and standalone supervisor](docs/preview.md). CI verifies the extracted demo, portable checksums and dependency notices. Builds are unsigned. |
 | Worker recovery | @kerimala | [PR #5](https://github.com/kerimala/multiplayer-agents/pull/5) | [Recovery and stop tests](docs/handoff.md) exercise the compiled host and supervisor for [#3](https://github.com/kerimala/multiplayer-agents/issues/3). |
 | Two-device room | @kerimala and @Joelmd-fontys | [Pilot](https://github.com/kerimala/multiplayer-agents/pull/1#issuecomment-7635733630) | [Run both clients locally](ops/room/README.md#try-both-clients-locally). Compare the eight events, test reconnects and reject changed input. [PR #6](https://github.com/kerimala/multiplayer-agents/pull/6) preserves the sample on Windows. |
-
-## Coordination rules
-
-- Read this file and fetch the latest `main` before claiming a task. Keep changes in separate branches and sync before pushing. Avoid reformatting another contributor's row.
-- Discuss event contract changes before merging them. Update the spec, fixture and compatibility tests together.
-- Add a workstream for new contributors. No one needs to wait for a particular teammate to start an independent task.
-- Close a row with a commit or PR and reproducible evidence. Retire this board once the runtime can coordinate its own development.

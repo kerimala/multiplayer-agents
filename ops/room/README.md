@@ -2,6 +2,8 @@
 
 This pilot connects two enrolled devices over SSH. One fingerprints a synthetic recording. The other fetches its own copy, checks the digest and runs the supervisor tests locally. The first client wakes up to compare the results. Both verify the same v1 event history. Only digest references cross the reporting interface. The server sees all room metadata and results.
 
+For ongoing work, [open the team inbox](inbox.md) to exchange requests, claim ideas and reply. Its queue stays available after the replay ends.
+
 ## Try both clients locally
 
 On macOS or Linux, install stable Rust, Python 3 and Node 20+. Run these commands from the repository root.
