@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -15,7 +14,8 @@ export function snapshot(repo, { task, recipient, files, project, redact = {} })
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/i.test(k)));
   const git = (...args) => execFileSync('git', ['--no-replace-objects', '--literal-pathspecs', ...args],
     { cwd: repo, env, maxBuffer: 131072, stdio: ['ignore', 'pipe', 'ignore'] });
-  if (realpathSync(git('rev-parse', '--show-toplevel').toString().trimEnd()) !== realpathSync(repo))
+  if (git('rev-parse', '--is-inside-work-tree').toString().trim() !== 'true' ||
+      git('rev-parse', '--show-prefix').toString().trimEnd() !== '')
     throw new Error('Choose a project root');
   const commit = git('rev-parse', '--verify', 'HEAD^{commit}').toString().trim();
   let total = 0;

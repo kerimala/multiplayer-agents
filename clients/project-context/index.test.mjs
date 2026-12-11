@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { snapshot, receive } from './index.mjs';
@@ -33,6 +33,9 @@ test('only approved committed text is included', t => {
 });
 test('reject broad selections, dotfiles and missing entries', t => {
   const repo = fixture(t);
+  const nested = join(repo, 'nested');
+  mkdirSync(nested);
+  assert.throws(() => snapshot(nested, selection), /project root/);
   for (const files of [['../a.md'], ['*.md'], ['.env'], ['a.md', 'a.md'], ['absent.md'], []])
     assert.throws(() => snapshot(repo, { ...selection, files }));
 });
