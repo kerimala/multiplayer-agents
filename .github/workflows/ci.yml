@@ -33,6 +33,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Test the Node room relay
+        run: node --test relay.test.mjs
       - name: Verify worker handoffs and client modules
         run: |
           npm ci --prefix clients/room/worker --ignore-scripts --no-audit --no-fund
