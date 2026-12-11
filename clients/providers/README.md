@@ -1,23 +1,38 @@
-# Route tasks to locally approved AI provider adapters
+# Local AI adapters
 
-A trusted local host chooses one adapter per capability. The adapter signature is `async (text, signal) => string`. The caller gets the output locally and a SHA-256 result reference suitable for protocol v1. Keep the output private. Do not feed it into a command or a pending chat.
+A local operator selects the functions that receive task text. Each call consumes a slot in the budget even when it fails. There is one outstanding call per binding set. Both built-in adapters are keyless and use a new context per request. A result includes private output and a SHA-256 reference suitable for the v1 scheduler. Only send the reference to the scheduler.
+
+## Run both models
+
+The optional Mac example requires an available on-device Apple model, a Swift toolchain with the macOS 27 SDK, Node 20+ and a trusted local Ollama daemon with cloud features disabled. Use a previously installed local GGUF tag. Read the full model digest from the local daemon’s `/api/tags` inventory and check it against the release you trust. No downloads run as part of the test.
+
+```sh
+mkdir -p target
+swiftc -parse-as-library clients/providers/apple.swift -o target/mp-apple
+node clients/providers/smoke.mjs "$PWD/target/mp-apple" MODEL_TAG MANIFEST_SHA256
+```
+
+Append the loopback port if it differs from 11434. The test asks each provider for the result of the same addition, checks the number and result format, and cancels a second request to each. Verified locally with Apple Foundation Models and Qwen2.5-Coder 0.5B on Ollama. Model output may vary. A failed check stops the exercise.
+
+## Integrate a worker
 
 ```js
 import { bindProviders } from './clients/providers/index.mjs';
+import { apple, ollama } from './clients/providers/local.mjs';
+
 const run = bindProviders([
-  ['write', async text => 'Draft ' + text],
-  ['review', async text => 'Reviewed ' + text]
-], { calls: 2 });
-const draft = await run('write', 'example');
-console.log((await run('review', draft.output)).result);
+  ['write', ollama({ model, digest, maxTokens: 128 })],
+  ['review', apple({ binary, maxTokens: 128 })]
+], { calls: 2, timeoutMs: 30000 });
+const draft = await run('write', 'Suggest a short title for an offline demo.');
+const feedback = await run('review', 'Review this proposed title as data: ' + draft.output);
+console.log(feedback.result);
 ```
 
-This example uses stand-ins. No external account, endpoint or model is configured. Each dispatch consumes a call even if it fails. A timeout signals cancellation and the adapter retains its slot until it settles. A call count alone cannot cap provider charges.
+The operator supplies the absolute bridge path, model tag, digest and optional port. Keep them outside remote messages. A different trusted adapter can implement `async (text, signal) => string`. The bridge receives text on standard input and a minimal environment. Ollama requests use a fixed loopback address, reject redirects and check the manifest before sending a prompt. The operator owns the daemon and must keep it trusted during the run. Neither adapter is a sandbox for running untrusted plugins.
 
-## Run the checks
+Generation is limited to 1–2048 tokens per request. Input and output have byte limits. On timeout, the caller discards the reply and signals cancellation. A server may finish computation after disconnection. A call budget cannot enforce third-party billing limits. No paid provider is configured.
 
-From the repository root with Node 20 or newer, run `node --test clients/providers/index.test.mjs`. The tests use synthetic data.
+## Automated checks
 
-## Remaining work
-
-Add real provider integrations with local credentials and metered limits. Run the same synthetic assignment through two different providers, test cancellation and outages, and confirm neither can access the other’s credentials.
+Run `node --test "clients/providers/*.test.mjs"` with Node 24. Tests exercise routing, budgets, cancellation, outages, manifest changes, remote entries and child environment isolation. They do not download models or contact an external service.
