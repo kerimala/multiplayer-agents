@@ -10,3 +10,6 @@
 /recordings/
 /dist/
 node_modules/
+
+# Local pilot enrollment
+*.invite
