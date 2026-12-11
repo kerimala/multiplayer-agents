@@ -6,6 +6,8 @@ One operator starts a process with a JSON plan. The process reads commands from 
 
 The host and its input stream are trusted. Anyone who controls that stream can submit results for any agent, mark it online or stop the run. The process boundary separates runs. A host must discard delayed messages from older runs before forwarding commands.
 
+The optional [room listener](../ops/room/worker.md) runs separately. The pinned SSH enrollment authenticates the device and server. The broker supplies the actor and is trusted for identity and durable ordering. A local grant restricts the peer, project, operation, input, examples, lifetime and work count. The model receives only a selected source and an untrusted edit request in a new tool-free process. Generated code is confined to a disposable WebAssembly interpreter with no host bindings. The Python environment and installed model are trusted local software. Revoke a grant locally to cancel active work. A result already in transit cannot be recalled.
+
 ## What must remain true
 
 | Risk | Local control | Residual risk |
