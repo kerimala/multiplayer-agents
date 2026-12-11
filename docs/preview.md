@@ -28,3 +28,15 @@ The builder generates a fresh demo, runs the Node replay tests, bundles a fixed 
 - Check artifact names against the actual host CPUs, run the first-run steps on each target, and verify any signatures and checksums after final packaging.
 - Ship one standalone HTML file and its matching checksum alongside the native ZIPs and their checksums. Review the [draft notes](preview-notes.md) against what passed.
 - CI has read-only repository permissions and retains test assets for seven days. It does not create tags, publish releases or post announcements.
+
+## Collect a reviewed main build
+
+Use Python 3.10+ and a GitHub CLI account with read access to Actions. Choose the successful **CI** push run for the reviewed commit on main. Copy its numeric run ID and the full 40-character commit ID from the source review. Use a new destination directory.
+
+```sh
+python3 scripts/collect_preview.py RUN_ID REVIEWED_COMMIT dist/review
+```
+
+The collector checks the repository, workflow, event, branch, revision and completion status. It verifies the three artifact digests against GitHub, checks each inner ZIP and HTML checksum and compares the standalone page with its bundled copy. Each target must report the same version. The tool reads the archives in memory and never launches downloaded code.
+
+The resulting eight files are three native ZIPs, one standalone HTML page and four matching checksums. Independent tasks may finish in different orders, so the standalone pair comes from the Linux job. Each native ZIP keeps its own demo. Recheck the target hardware and first-run steps before signing or publishing. The collector does neither. Run `python3 scripts/test_collect_preview.py` for offline regression tests.
