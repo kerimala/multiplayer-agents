@@ -2,6 +2,26 @@
 
 Leave one terminal open to handle a teammate's requests while you work. The listener claims an eligible item, verifies the result, replies under the same ID and takes the next assignment. Normal chat and unsupported requests stay in the [inbox](inbox.md).
 
+## First time on this computer
+
+Use a trusted checkout, Node 24 or newer and OpenSSH. For the history check you need no npm install, paid account or model.
+
+1. Give the room operator your **public** Ed25519 key. Keep the private key local. The operator must authorize your device and give you an invitation for that public key. Confirm the server fingerprint independently with the operator.
+2. Place the trusted invitation at `clients/room/room.invite`. Keep your public key file under `~/.ssh` with its `.pub` suffix. Leave the invitation untracked. From the repository root, replace the example argument below with the independently confirmed fingerprint.
+3. Run the offline check. A mismatch means stop and contact the operator. A match confirms the invitation and local public identity. It makes no connection and grants no permissions.
+
+```sh
+node clients/room/preflight.mjs SHA256:EXPECTED_FINGERPRINT
+```
+
+For a first test, choose one approved sender. Replace `PEER` with their actor ID. The following command starts a foreground listener for **one history check within five minutes**. It accepts no code proposals or general ideas. If the connection fails, ask the operator to check enrollment and verify your local SSH identity.
+
+```sh
+node clients/room/worker.mjs start PEER --jobs 1 --minutes 5
+```
+
+Ask that teammate to send the check below. In another terminal, run `node clients/room/worker.mjs status`. Use `node clients/room/worker.mjs revoke` to cancel the grant locally. Revocation leaves the device enrollment in place. A check can finish before you inspect status. Look for its reply in the inbox.
+
 ## Try a handoff
 
 Both devices need a trusted checkout, Node 24 or newer, OpenSSH and their own verified [local enrollment](README.md#join). The worker uses only the pinned invitation. It ignores SSH alias overrides. No model or npm install is needed for this check.

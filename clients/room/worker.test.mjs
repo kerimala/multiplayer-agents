@@ -255,3 +255,38 @@ test('a stale input, missing cases or project escape cannot start a model', asyn
   const wrong = original + '\nexport function isDigest(value) { return /^[0-9a-f]$/i.test(value); }';
   await assert.rejects(verify(wrong, code.cases, tmpdir(), AbortSignal.timeout(6000)));
 });
+
+test('first worker preflight checks a fresh invitation offline and never creates a grant', async t => {
+  const { spawnSync } = await import('node:child_process');
+  const { copyFileSync, existsSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const root = mkdtempSync(join(tmpdir(), 'mp-setup-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const room = join(root, 'room');
+  mkdirSync(room);
+  mkdirSync(join(root, 'supervisor'));
+  copyFileSync(new URL('../supervisor/replay.js', import.meta.url), join(root, 'supervisor', 'replay.js'));
+  for (const file of ['preflight.mjs', 'ssh.mjs', 'connection.mjs'])
+    copyFileSync(new URL(file, import.meta.url), join(room, file));
+  const run = fingerprint => spawnSync(process.execPath, [join(room, 'preflight.mjs'), fingerprint], {
+    env: { ...process.env, HOME: root, USERPROFILE: root, PATH: root, NODE_OPTIONS: '' },
+    encoding: 'utf8', timeout: 5000,
+  });
+  const sha = (bytes, format) => createHash('sha256').update(bytes).digest(format);
+  const bytes = value => Buffer.concat([Buffer.from('0000000b7373682d6564323535313900000020', 'hex'),
+    Buffer.alloc(32, value)]);
+  const server = bytes(1), pub = bytes(2);
+  const fingerprint = 'SHA256:' + sha(server, 'base64').slice(0, -1);
+  assert.equal(run(fingerprint).status, 1);
+  writeFileSync(join(room, 'room.invite'), JSON.stringify({ host: 'local.invalid',
+    server: server.toString('base64'), device: sha(pub, 'hex') }));
+  mkdirSync(join(root, '.ssh'));
+  assert.equal(run(fingerprint).status, 1);
+  writeFileSync(join(root, '.ssh', 'device.pub'), 'ssh-ed25519 ' + pub.toString('base64'));
+  assert.match(run('SHA256:' + 'a'.repeat(43)).stderr, /mismatch/);
+  const result = run(fingerprint);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /--jobs 1 --minutes 5/);
+  assert.doesNotMatch(result.stdout, /local.invalid|ssh-ed25519/);
+  assert.equal(existsSync(join(root, '.multiplayer-agents')), false);
+});
