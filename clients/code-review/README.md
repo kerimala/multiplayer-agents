@@ -19,6 +19,16 @@ The example simulates three roles. Local identity labels do not authenticate a r
 
 From the repository root with Node 20 or newer, run `node --test clients/code-review/index.test.mjs`. The tests use synthetic data.
 
-## Remaining work
+## Run two local model sessions
 
-Connect the author and reviewer to actual model sessions. Test an agreed change in a disposable checkout, repeat review after edits, and require a separate human decision before applying changes or pushing.
+With the [local provider adapters](../providers/README.md) installed from PR #13 and the same prerequisites as their smoke test, run the following. The optional fourth argument selects a different loopback port.
+
+```sh
+node clients/code-review/smoke.mjs "$PWD/target/mp-apple" MODEL_TAG MANIFEST_SHA256
+```
+
+Ollama proposes an addition fix, then proposes a renamed function. Apple Foundation Models reviews each revision in a new session. The exercise creates a temporary Git repository, tests each candidate against four input pairs and checks that the original file stays unchanged. The only code run in the test is one of two fixed host templates. Any answer outside the expected format stops the exercise. A successful run leaves the owner decision open and removes the temporary checkout.
+
+Use `workflow` in [pipeline.mjs](pipeline.mjs) to connect a trusted supervisor and two local model adapters. Give the scheduler only `worker`. The two assignments must name the correct agents and the review input must match the current draft ID. The host can inspect the frozen proposal and decision with `inspect()`. Requesting edits completes the review task and leaves the proposal ineligible for approval.
+
+After explicit human approval of that exact revision, only the host calls `approve(id, currentText)`. The host must read the latest text itself. This returns a receipt. Any separate file write or push requires its own permission and base check. Never treat model text or a supervisor success event as permission.
