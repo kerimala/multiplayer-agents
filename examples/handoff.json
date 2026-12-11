@@ -1,0 +1,13 @@
+{
+  "lease_ms": 1500,
+  "max_attempts": 3,
+  "agents": [
+    {"id":"atlas","developer":"dev-a","capabilities":["build"]},
+    {"id":"nova","developer":"dev-b","capabilities":["build"]},
+    {"id":"iris","developer":"dev-c","capabilities":["index"]}
+  ],
+  "tasks": [
+    {"id":"pages","requires":"build"},
+    {"id":"index","requires":"index","needs":["pages"]}
+  ]
+}

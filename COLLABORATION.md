@@ -5,16 +5,10 @@ Use this board while the team builds the runtime. Keep one row per workstream. C
 | Workstream | Owner | Status | Scope and handoff |
 | --- | --- | --- | --- |
 | Rust runtime | @kerimala | Local runtime ready | [352b6a6](https://github.com/kerimala/multiplayer-agents/commit/352b6a6) · Run `cargo test --locked` and `cargo run --locked -- demo --jsonl`. Ownership covers `src/`, `tests/`, `Cargo.*` and `examples/`. |
-| Supervisor client | @Joelmd-fontys · `feat/supervisor` | [PR #1](https://github.com/kerimala/multiplayer-agents/pull/1) · Review | [Client and verification](clients/supervisor/README.md) · `node --test clients/supervisor/replay.test.js` · [Synthetic replay](clients/supervisor/supervisor.png) |
-| Integration | @Joelmd-fontys · `feat/supervisor` | [#2](https://github.com/kerimala/multiplayer-agents/issues/2) · [PR #1](https://github.com/kerimala/multiplayer-agents/pull/1) | Replay a fresh Rust demo in CI. Verify expiry, stale rejection, both checks and packaging. Reject a truncated run. |
-| Preview packages | @Joelmd-fontys · `feat/preview-packages` | Candidate | [Native CLI and standalone supervisor](docs/preview.md). Verify the extracted demo, checksums and dependency notices before publication. |
-
-## Supervisor client handoff
-
-1. Branch from the latest `main` with `git switch -c feat/supervisor`. Update the owner and status above. Keep the implementation and its setup instructions under `clients/supervisor/`.
-2. Load a user-selected JSONL recording locally. Group assignments by developer and agent, show concurrent tasks and dependencies, and distinguish expired attempts from completed work. Do not assume a team size, a fixed role list or one agent per developer.
-3. Treat all identifiers and event data as untrusted text. Handle unknown event kinds, duplicate sequence numbers, truncated recordings and unsupported versions explicitly. Never render event text as HTML or send recordings to a third party.
-4. Include a test that replays the [sample](docs/fixtures/events.jsonl) and a screenshot with synthetic data. Keep live execution controls disabled until a trusted host is connected.
+| Supervisor and CI | @Joelmd-fontys | [PR #1](https://github.com/kerimala/multiplayer-agents/pull/1) · Merged | [Client and verification](clients/supervisor/README.md) · [Integration checks](https://github.com/kerimala/multiplayer-agents/issues/2) cover a fresh Rust demo and a truncated recording. |
+| Preview packages | @Joelmd-fontys | [PR #4](https://github.com/kerimala/multiplayer-agents/pull/4) · Merged | [Native CLI and standalone supervisor](docs/preview.md). CI verifies the extracted demo, portable checksums and dependency notices. Builds are unsigned. |
+| Worker recovery | @kerimala | [PR #5](https://github.com/kerimala/multiplayer-agents/pull/5) | [Recovery and stop tests](docs/handoff.md) exercise the compiled host and supervisor for [#3](https://github.com/kerimala/multiplayer-agents/issues/3). |
+| Two-device room | @kerimala and @Joelmd-fontys | [Pilot](https://github.com/kerimala/multiplayer-agents/pull/1#issuecomment-7635733630) | [Run both clients locally](ops/room/README.md#try-both-clients-locally). Compare the eight events, test reconnects and reject changed input. [PR #6](https://github.com/kerimala/multiplayer-agents/pull/6) preserves the sample on Windows. |
 
 ## Coordination rules
 
