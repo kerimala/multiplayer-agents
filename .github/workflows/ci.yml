@@ -33,12 +33,10 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Verify the worker handoff recordings with the supervisor
-        run: node --test clients/room/handoff.test.mjs
-      - name: Check the local worker and isolated proposal verifier
+      - name: Verify worker handoffs and client modules
         run: |
           npm ci --prefix clients/room/worker --ignore-scripts --no-audit --no-fund
-          node --test clients/room/worker.test.mjs
+          node --test "clients/*/*.test.mjs"
       - name: Run both room clients against a fresh local broker
         if: runner.os != 'Windows'
         run: |
