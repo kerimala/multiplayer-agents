@@ -63,6 +63,7 @@ jobs:
           binary=target/release/multiplayer
           if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
           python scripts/package.py --binary "$binary"
+          python scripts/dashboard.py
           cd dist
           # Windows artifacts must also work with Unix checksum readers.
           if grep -q $'\r' *.sha256; then exit 1; fi

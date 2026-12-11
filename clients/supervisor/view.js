@@ -146,7 +146,7 @@ function render(position) {
   el("status").className = run.outcome === "success" ? "completed" : "active";
   const tasks = [...run.tasks.values()];
   el("summary").textContent = new Set([...run.agents.values()].map(a => a.developer)).size +
-    " developers  ·  " + run.agents.size + " agents  ·  " + run.lease + " ms lease";
+    " developers  ·  " + run.agents.size + " agents  ·  " + (run.lease % 3600000 === 0 ? run.lease / 3600000 + " h" : run.lease + " ms") + " lease";
   const completed = tasks.filter(t => t.winner).length;
   el("count").textContent = completed + " / " + tasks.length + " complete";
   timeline(run);
@@ -227,5 +227,5 @@ el("file").onchange = async e => {
     if (request === id) el("error").textContent = "Could not load " + file.name + ". " + error.message + " Previous replay retained.";
   }
 };
-el("reset").onclick = () => { request++; load(el("sample").textContent.trim(), "Sample recording"); };
+el("reset").onclick = () => { request++; load(el("sample").textContent.trim(), el("sample").dataset.title || "Sample recording"); };
 el("reset").click();
