@@ -84,8 +84,21 @@ if (process.env.DEMO_JSONL) test("Rust site demo recovers the expired builder", 
   assert.equal(run.tasks.size, 6);
   assert.equal(run.tasks.get("pages").winner.result, "pages.v2");
   assert.equal(run.tasks.get("package").winner.result, "package.v1");
-  assert.ok(demo.events.some(e => e.event === "rejected" && e.reason === "stale_attempt"));
-  assert.ok(demo.events.some(e => e.event === "expired" && e.task === "pages"));
+  const expired = demo.events.find(e => e.event === "expired" && e.task === "pages");
+  assert.equal(expired.attempt, 1);
+  const retry = run.tasks.get("pages").winner;
+  assert.equal(retry.attempt, 2);
+  assert.notEqual(retry.agent, expired.agent);
+  const stale = demo.events.find(e => e.event === "rejected" && e.reason === "stale_attempt");
+  assert.ok(expired.seq < stale.seq);
+  assert.deepEqual(at(demo.events, stale.seq - 1), at(demo.events, stale.seq));
+  for (const id of ["links", "coverage"]) {
+    const check = demo.events.find(e => e.event === "assigned" && e.task === id);
+    assert.ok(check.seq > retry.end);
+    assert.equal(check.inputs.pages, "pages.v2");
+  }
+  const pack = demo.events.find(e => e.event === "assigned" && e.task === "package");
+  assert.deepEqual(pack.inputs, {links: "links.v1", coverage: "coverage.v1"});
   assert.ok(demo.events.some(e => [...at(demo.events, e.seq).agents.values()].filter(a => a.active).length === 3));
 });
 
