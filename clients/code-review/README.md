@@ -11,6 +11,8 @@ s.review(change.id, 'recommend', 'Adds both inputs');
 const receipt = s.accept(change.id, 'return a-b');
 ```
 
+Treat proposal IDs as opaque and valid only in the session that issued them. Starting a new session requires a fresh review even if the file, replacement, participants and revision number are identical. A delayed response from a previous session is rejected.
+
 The example simulates three roles. Local identity labels do not authenticate a remote participant. A recommendation carries no write permission.
 
 ## Run the checks

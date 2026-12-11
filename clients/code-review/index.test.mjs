@@ -28,3 +28,18 @@ test('reject self-review and oversized changes', () => {
   assert.throws(() => reviewSession({ ...config, reviewer: config.author }), /Separate/);
   assert.throws(() => reviewSession(config).propose('x'.repeat(65537)), /oversized/);
 });
+
+test('a late review cannot approve an identical proposal after a session restart', () => {
+  const first = reviewSession(config);
+  const old = first.propose('return a + b');
+  const late = first.review(old.id, 'recommend', 'Both inputs added');
+
+  const restarted = reviewSession(config);
+  const fresh = restarted.propose(old.replacement);
+  assert.equal(fresh.revision, old.revision);
+  assert.throws(() => restarted.review(late.id, late.verdict, late.note), /Stale proposal/);
+  assert.throws(() => restarted.accept(fresh.id, config.original), /review required/);
+  restarted.review(fresh.id, 'recommend', 'Checked the new run');
+  assert.throws(() => restarted.accept(old.id, config.original), /Stale proposal/);
+  assert.equal(restarted.accept(fresh.id, config.original).review.note, 'Checked the new run');
+});

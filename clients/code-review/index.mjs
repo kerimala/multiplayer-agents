@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 function check(value, size) {
   if (typeof value !== 'string' || Buffer.byteLength(value) > size || value.includes('\0'))
@@ -15,13 +15,16 @@ export function reviewSession({ author, reviewer, file, original }) {
   }
   if (author === reviewer) throw new Error('Separate reviewer required');
   check(original, 65536);
+  // Revision numbers restart at one. Give each session its own ID so delayed
+  // reviews from another run cannot match even when the file is unchanged.
+  const sessionId = randomUUID();
   let current, feedback, revision = 0;
   function expect(id) {
     if (!current || id !== current.id) throw new Error('Stale proposal');
   }
   function propose(replacement) {
     if (check(replacement, 65536) === original) throw new Error('No change');
-    const id = digest([author, reviewer, file, original, replacement, ++revision]);
+    const id = digest([sessionId, author, reviewer, file, original, replacement, ++revision]);
     feedback = undefined;
     current = Object.freeze({ id, revision, author, reviewer, file, original, replacement });
     return current;
