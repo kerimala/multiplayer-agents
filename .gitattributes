@@ -2,3 +2,4 @@
 *.jsonl text eol=lf
 *.command text eol=lf
 *.cmd text eol=crlf
+clients/supervisor/index.html text eol=lf
