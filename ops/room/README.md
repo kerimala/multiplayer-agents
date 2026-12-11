@@ -11,7 +11,7 @@ cargo build --locked --bin multiplayer-room
 python3 scripts/check_room.py
 ```
 
-The check starts a temporary broker and two instances of the regular client. A local transport substitutes for SSH and serves the [recorded input](../../docs/fixtures/room-source.jsonl). No enrollment or VPS is required. The clients must finish, reconnect, detect changed input and reproduce the [eight original events](../../docs/fixtures/room.jsonl) byte for byte. Test SSH authentication separately on enrolled devices.
+The check starts a temporary broker and two instances of the regular client. A local transport substitutes for SSH and serves the [recorded input](../../docs/fixtures/room-source.jsonl). No enrollment or VPS is required. The clients must finish, reconnect, detect changed input and reproduce the [eight original events](../../docs/fixtures/room.jsonl) byte for byte. A second run drops two acknowledgements and one outgoing report. The test checks that each assignment runs once and only the undelivered report is sent again. Test SSH authentication separately on enrolled devices.
 
 ## Join
 
@@ -24,6 +24,12 @@ node clients/room/join.mjs REPLAY_HOST
 Use a bare host or SSH alias. If needed, append the local identity file path as the second argument. Set `MP_SSH_CONFIG` for a custom OpenSSH config. The public preview ZIP contains the standalone offline software only.
 
 Verify the Ed25519 host fingerprint with the operator over a trusted channel before first use. Use the same previously verified host as the [viewer](../replay/README.md). Never disable host checking. A local invitation pins the host public key and selects the enrolled device by its public key digest. Accept invitations only from a trusted operator. Keep addresses, key information and invitations outside public discussions and version control.
+
+## If the connection drops
+
+After the initial connection, the client can reconnect up to three times within the original 30-minute session. It checks the same agent and run before continuing. If the broker still has the exact assignment, the client resends the saved digest without repeating the work. If the broker has moved on, the client checks the accepted result in the recording. A different run, changed identity, explicit rejection or unverifiable result stops the client.
+
+This recovery covers transport interruptions while the client is running. Closing the process discards its local state. Reopening the launcher can repeat work on a still-pending ticket. The broker accepts a single result per ticket.
 
 ## Inspect without submitting
 

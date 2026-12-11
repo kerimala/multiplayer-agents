@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import replay from '../supervisor/replay.js';
+import { Disconnected, roomConnection } from './connection.mjs';
 import { verifyHistory } from './proof.mjs';
 const { parse, at } = replay;
 
@@ -61,27 +62,28 @@ async function connect() {
         '-o', 'HostKeyAlgorithms=ssh-ed25519', '-o', 'ForwardAgent=no', '-o', 'ClearAllForwardings=yes',
         '-o', 'ConnectTimeout=8', ...options, '-l', account, host, command],
       { timeout: 45000, maxBuffer: 4194304, stdio: ['ignore', 'pipe', 'inherit'] });
-    } catch { throw new Error('Could not connect. Check the enrolled key and verified host.'); }
+    } catch (error) {
+      const Failure = error.status === 255 || error.code === 'ETIMEDOUT' ? Disconnected : Error;
+      throw new Failure('Could not connect. Check the enrolled key and verified host.');
+    }
   };
-  const room = command => JSON.parse(ssh('mpjoin', command).toString('utf8'));
-  let current = room('status');
+  let current = JSON.parse(ssh('mpjoin', 'status').toString('utf8'));
   const { agent, run } = current;
-  valid(['runtime', 'supervisor'].includes(agent) && typeof run === 'string' &&
+  valid(current.kind === 'status' && ['runtime', 'supervisor'].includes(agent) && typeof run === 'string' &&
     /^[a-f0-9]{32}$/.test(run), 'Unexpected room identity.');
   console.log('Connected as ' + agent + ' in ' + ((Date.now() - started)/1000).toFixed(2) + 's.');
   const handled = new Set();
   const limit = started + 30 * 60 * 1000;
+  const room = roomConnection(ssh, current, limit);
   let announced = false;
   let lastRecording;
   while (Date.now() < limit) {
     if (current.kind !== 'idle') {
-      valid(current.kind === 'status' && current.agent === agent && current.run === run,
-        'Room changed. Rejoin to inspect the new run.');
       if (current.outcome !== null) {
         valid(current.outcome === 'success', 'Run stopped or expired.');
-        const raw = ssh('mpjoin', 'events').toString('utf8');
-        const count = verifyHistory(raw, lastRecording ?? ssh('mpviewer', 'replay'));
-        valid(room('status').run === run, 'Room changed during verification.');
+        const raw = await room.read('events');
+        const count = verifyHistory(raw, lastRecording ?? await room.read('replay'));
+        await room.read('status');
         console.log((handled.size ? 'Room completed. ' : 'Existing run verified. ') +
           'Both checks agreed. ' + count + ' events verified.');
         return;
@@ -94,7 +96,7 @@ async function connect() {
       'Unexpected assignment. No local work started.');
       valid(!handled.has(a.task), 'Duplicate assignment. Reconnect to check status.');
       handled.add(a.task);
-      const data = ssh('mpviewer', 'replay');
+      const data = await room.read('replay');
       const digest = sha(data);
       lastRecording = data;
       const expected = a.task === 'compare' ? ['check-replay', 'fingerprint'] :
@@ -112,13 +114,12 @@ async function connect() {
         execFileSync(process.execPath, ['--test', join(here, '../supervisor/replay.test.js')],
           { env: { ...process.env, DEMO_JSONL: fixture }, stdio: 'inherit', timeout: 30000 });
       }
-      const ack = room(['complete', run, a.task, '1', digest].join(' '));
-      valid(ack.kind === 'accepted' && ack.run === run && ack.task === a.task, 'Result rejected. Check room status.');
+      await room.complete(a, digest);
       console.log('Verified ' + a.task + '. Result accepted.');
       announced = false;
     }
     if (!announced) { console.log('Waiting for the room. Ctrl+C to leave.'); announced = true; }
-    current = room('next');
+    current = await room.read('next');
   }
   throw new Error('Local 30-minute wait ended. Rejoin to resume.');
 }
