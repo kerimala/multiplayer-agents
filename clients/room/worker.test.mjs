@@ -176,24 +176,46 @@ test('pause blocks new work, a second listener cannot race, resume preserves bud
 for (const action of ['revoke', 'stop', 'expire', 'unenroll']) {
   test(action + ' cancels active work and prevents delivery', async t => {
     const item = direct('job');
-    const { run, journal } = setup(t, [item], action === 'expire' ? { expires: Date.now() + 400 } : {});
+    // Opening the journal can outlast a short grant on a busy runner. Keep
+    // time frozen until execution starts, then cross the actual deadline.
+    if (action === 'expire') t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+    const { run, journal, grant } = setup(t, [item]);
     let current = true;
     let cancelled = false;
+    const expiryStates = [];
     await run({
       current: () => current,
       async execute(_, __, signal) {
-        if (action === 'unenroll') current = false;
-        else if (action !== 'expire') journal.control(action);
+        if (action === 'expire') {
+          const untilExpiry = grant.expires - Date.now();
+          t.mock.timers.tick(untilExpiry - 1);
+          expiryStates.push(signal.aborted);
+          t.mock.timers.tick(1);
+          expiryStates.push(signal.aborted);
+          cancelled = signal.aborted;
+          return;
+        } else if (action === 'unenroll') current = false;
+        else journal.control(action);
         try { await delay(2000, undefined, { signal }); }
         finally { cancelled = signal.aborted; }
       },
     });
+    if (action === 'expire') assert.deepEqual(expiryStates, [false, true]);
     assert.ok(cancelled);
     assert.equal(item.reply, null);
     assert.equal(journal.find('job').phase, 'running');
     if (action === 'revoke') assert.equal(journal.session().grant, null);
   });
 }
+
+test('a grant that already expired never claims or starts a job', async t => {
+  const item = direct('job');
+  const { run, journal, calls } = setup(t, [item], { expires: Date.now() - 1 });
+  await run();
+  assert.equal(journal.session().spent, 0);
+  assert.deepEqual(calls, []);
+  assert.equal(journal.find('job'), undefined);
+});
 
 test('changed actor, mutated claim, missing job and wrong owner stop before a reply', async t => {
   for (const change of ['actor', 'text', 'missing', 'owner']) {
