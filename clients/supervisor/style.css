@@ -93,3 +93,9 @@ footer button {border:none; background:none; color:var(--blue)}
   .details td {padding:12px 15px}
   .task {font-size:15px}
 }
+
+#receipt {margin-top:12px; font-size:13px; color:#344769}
+#receipt summary {color:var(--blue); cursor:pointer; font-weight:580; width:fit-content}
+#receipt code {display:block; overflow-wrap:anywhere; user-select:all; font-size:13px; margin-bottom:12px}
+#receipt input {font:13px ui-monospace,monospace; padding:8px; width:min(100%,560px); display:block; border:1px solid #97a8c0; border-radius:5px; margin:4px 0}
+#comparison:not(:empty) {display:inline-block; padding:6px 10px; border-radius:5px; margin-top:4px}

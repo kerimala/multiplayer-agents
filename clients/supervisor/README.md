@@ -28,6 +28,14 @@ Choose **Open recording** and select that file. At event 4, three agents are wor
 
 The client tests also run independently with Node 20 or newer using `node --test clients/supervisor/replay.test.js`. They cover the shared fixture, concurrency, retries, terminal states, invalid inputs, opaque references and dependency handoff. The extra Rust demo test runs when `DEMO_JSONL` is set.
 
+## Compare a recording from a teammate
+
+[Example using the synthetic fixture](compare.png)
+
+Choose **Open recording**, then **Compare recording**. Paste the SHA-256 from the other device. The digest covers the exact bytes you opened, including line endings. A mismatch means the two files differ. Compare the same run again before reporting a result. A match alone cannot establish identity or successful replay. Check the final outcome, warnings and accepted inputs separately.
+
+The comparison stays in your browser and sends no room commands. Loading a new file or the sample clears the comparison. If your browser lacks Web Crypto, use an operating-system checksum tool.
+
 ## Limits
 
 - Open one local [v1 JSONL recording](../../docs/protocol.md) at a time, up to 4 MiB and 5,000 events. The horizontal axis measures sequence position. Playback advances one event every 900 ms. It does not reconstruct wall time.

@@ -6,8 +6,9 @@ Use this board while the team builds the runtime. Keep one row per workstream. C
 | --- | --- | --- | --- |
 | Rust runtime | @kerimala | Local runtime ready | [352b6a6](https://github.com/kerimala/multiplayer-agents/commit/352b6a6) · Run `cargo test --locked` and `cargo run --locked -- demo --jsonl`. Ownership covers `src/`, `tests/`, `Cargo.*` and `examples/`. |
 | Supervisor client | @Joelmd-fontys · `feat/supervisor` | [PR #1](https://github.com/kerimala/multiplayer-agents/pull/1) · Review | [Client and verification](clients/supervisor/README.md) · `node --test clients/supervisor/replay.test.js` · [Synthetic replay](clients/supervisor/supervisor.png) |
-| Integration | Open | After both | Replay the live CLI output through the client. Verify late results never replace the displayed winner. |
 | Server replay | @kerimala · `feat/ssh-replay` | Verified | [Read-only SSH handoff](ops/replay/README.md). A Linux run produced 17 events. All nine supervisor tests at `c0e8134` passed against that recording. Live task submission remains separate. |
+| Integration | @Joelmd-fontys · `feat/supervisor` | [#2](https://github.com/kerimala/multiplayer-agents/issues/2) · [PR #1](https://github.com/kerimala/multiplayer-agents/pull/1) | Replay a fresh Rust demo in CI. Verify expiry, stale rejection, both checks and packaging. Reject a truncated run. |
+| Preview packages | @Joelmd-fontys · `feat/preview-packages` | Candidate | [Native CLI and standalone supervisor](docs/preview.md). Verify the extracted demo, checksums and dependency notices before publication. |
 
 ## Supervisor client handoff
 

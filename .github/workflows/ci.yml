@@ -29,4 +29,41 @@ jobs:
       - run: cargo +stable fmt --check
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked
-      - run: cargo +stable run --locked -- demo --jsonl
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Replay a fresh Rust run and reject a truncated copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d ./replay-check.XXXXXXXX)"
+          trap 'rm -rf "$tmp"' EXIT
+          cargo +stable run --locked --quiet -- demo --jsonl > "$tmp/demo.jsonl"
+          test -s "$tmp/demo.jsonl"
+          DEMO_JSONL="$tmp/demo.jsonl" node --test clients/supervisor/replay.test.js
+          sed '$d' "$tmp/demo.jsonl" > "$tmp/incomplete.jsonl"
+          if DEMO_JSONL="$tmp/incomplete.jsonl" node --test clients/supervisor/replay.test.js > "$tmp/negative.log" 2>&1; then
+            echo "Supervisor accepted a missing terminal event"
+            exit 1
+          fi
+          grep -F 'Incomplete recording' "$tmp/negative.log"
+      - name: Build native CLI and test the extracted preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +stable build --release --locked
+          binary=target/release/multiplayer
+          if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
+          python scripts/package.py --binary "$binary"
+      - name: Save review assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: multiplayer-preview-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            dist/multiplayer-*-preview-*.zip
+            dist/multiplayer-*-preview-*.zip.sha256
+            dist/Supervisor.html
+            dist/Supervisor.html.sha256
+          if-no-files-found: error
+          retention-days: 7

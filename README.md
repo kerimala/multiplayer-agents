@@ -7,11 +7,15 @@
 
 [Quickstart](#quickstart) · [Local protocol](docs/protocol.md) · [Roadmap](PLAN.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-> **Developer preview** · The scheduler and local host work today. The demo uses built-in Rust workers. Live model adapters, remote team rooms and a supervisor interface are in development or planned.
+> **Developer preview** · Run the scheduler, inspect a replay and try the trusted local host. The demo uses built-in Rust workers. Live model adapters and remote team rooms are planned.
 
 ## Quickstart
 
-Install [stable Rust](https://rustup.rs/), then run the example from source.
+**Try the supervisor first.** Open [clients/supervisor/index.html](clients/supervisor/index.html) from a local checkout, or open **Supervisor.html** from a [preview package](docs/preview.md). Choose **Replay** and then **First incident** at the end of the run. Follow the lost assignment through to the accepted result. No installation or network connection is required to view a recording.
+
+**Run your own demo.** From an extracted preview, run `./multiplayer demo` on macOS or Linux, or `multiplayer.exe demo` in Windows Command Prompt. [First-run instructions](docs/START-HERE.txt).
+
+**Build from source.** Install [stable Rust](https://rustup.rs/), then run the example from source.
 
 ```sh
 git clone https://github.com/kerimala/multiplayer-agents.git

@@ -151,6 +151,13 @@ const Replay = (() => {
     return {state: "ready", reason: "Available now: " + free.map(a => a.id).join(", ") + "."};
   }
 
-  return {parse, at, explain, maxBytes};
+  function compareDigest(actual, supplied) {
+    const expected = supplied.trim().toLowerCase();
+    if (!expected) return "";
+    if (!/^[a-f0-9]{64}$/.test(expected)) return "Enter the full 64-character SHA-256.";
+    return actual === expected ? "Match · identical file bytes." : "Mismatch · check which recording was shared.";
+  }
+
+  return {parse, at, explain, compareDigest, maxBytes};
 })();
 if (typeof module !== "undefined") module.exports = Replay;
