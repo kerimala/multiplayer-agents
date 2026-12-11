@@ -39,6 +39,7 @@
       }
       const response = await send('snapshot');
       if (current !== generation) return;
+      if (response.status === 503) throw new Error('Temporary interruption');
       if (!response.ok) return disconnect('Connection refused. Check the token and local server.');
       const snapshot = await response.json();
       if (current !== generation) return;
@@ -52,6 +53,16 @@
       el('role').textContent = role === 'operator' ? 'Operator' : 'Viewer · read only';
       if (state === 'error') message = 'The host stopped unexpectedly. Check the local setup.';
       el('connection').textContent = message;
+      el('worker-info').hidden = !snapshot.worker;
+      if (snapshot.worker) {
+        const {spent, limit, pending, done, review, listening} = snapshot.worker;
+        el('worker-info').hidden = false;
+        el('worker-info').textContent = [
+          'Room worker', listening ? 'Listening' : 'Listener offline',
+          spent + ' of ' + limit + ' jobs used', pending + ' pending',
+          done + ' closed', review + ' for local review',
+        ].join(' · ');
+      }
       if (snapshot.rows.length) {
         const next = rows.concat(snapshot.rows);
         const selection = rows.length ? expanded : null;
@@ -69,7 +80,7 @@
         button.hidden = !allowed[state]?.includes(button.dataset.op);
         button.disabled = button.hidden;
       }
-      if (!allowed[state]) return;
+      if (!allowed[state] && state !== 'offline') return;
     } catch {
       if (current !== generation) return;
       if (!rows.length && el('session-bar').hidden) return disconnect('Local server unavailable.');

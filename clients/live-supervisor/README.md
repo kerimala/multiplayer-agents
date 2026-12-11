@@ -62,3 +62,23 @@ node --test clients/live-supervisor/index.test.mjs clients/live-supervisor/serve
 ```
 
 These checks cover file replacement, real CLI control, rejected viewer commands, reconnect continuity, cancellation and adapter errors. Public and standalone demos keep their existing offline replay behavior.
+
+## Watch an enrolled room worker
+
+With [the room worker](../../ops/room/worker.md) from #18 running on this computer under an explicit grant, use Node 24+ in a second terminal in the same checkout.
+
+```sh
+node clients/live-supervisor/worker.mjs
+```
+
+Connect as above. The dashboard reads that listener’s local journal. It shows the job budget, reserved work, closed jobs and proposals awaiting local review. It does not expose inbox text, proposal contents or project paths. Pending counts cover locally reserved work only. On reconnect the tab fetches current totals. An operator can pause new work, resume it or stop the listener. Closing the dashboard leaves the worker running. Starting a new grant requires a new dashboard session. Chat approvals, actual code review and publication remain separate.
+
+## Verify the two-model integration
+
+With the [provider](../providers/README.md) and [code review](../code-review/README.md) modules from #13 and #12 available, use the same local-only setup as the provider exercise. This optional check runs the CLI twice. It uses no SSH room or public demo.
+
+```sh
+node scripts/check_models.mjs "$PWD/target/debug/multiplayer" "$PWD/target/mp-apple" MODEL_TAG MANIFEST_SHA256
+```
+
+The check requires a fresh viewer to catch up over a pause and resume, rejects viewer controls and verifies cancellation on a second run. Only a fixed synthetic example is sent to the models. The host retains any proposal. Inference timing and model responses can vary.

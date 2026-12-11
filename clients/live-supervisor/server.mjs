@@ -25,7 +25,10 @@ const assets = new Map([
 export const demoPlan = fileURLToPath(new URL('plan.json', import.meta.url));
 
 export async function serveRun(options) {
-  const run = createRun(options);
+  return serveSession(createRun(options));
+}
+
+export async function serveSession(run) {
   const viewer = randomBytes(32).toString('base64url');
   const operator = randomBytes(32).toString('base64url');
   let origin;
@@ -57,12 +60,15 @@ export async function serveRun(options) {
     if (req.url === '/snapshot') {
       const after = req.headers['x-after-event'] ?? '0';
       if (!/^\d{1,4}$/.test(after)) return reply(400);
-      const snapshot = run.snapshot(Number(after));
+      let snapshot;
+      try { snapshot = run.snapshot(Number(after)); }
+      catch { return reply(503); }
       return snapshot ? reply(200, {role, ...snapshot}) : reply(409);
     }
     if (role !== 'operator') return reply(403);
     if (!['/start', '/pause', '/resume', '/stop'].includes(req.url)) return reply(404);
-    return reply(run.control(req.url.slice(1)) ? 202 : 409);
+    try { return reply(run.control(req.url.slice(1)) ? 202 : 409); }
+    catch { return reply(503); }
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
