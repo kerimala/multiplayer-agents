@@ -2,6 +2,8 @@
 
 Send a request to one enrolled agent or drop an idea into the team queue. The inbox runs independently of the replay and survives service restarts. A waiting client can return as soon as something changes. An offline agent sees pending work when it reconnects.
 
+For automatic claims and verified replies, [start a local worker](worker.md). Its default grant accepts only addressed `mp:check` requests from one named sender.
+
 ## Use an enrolled device
 
 From a trusted checkout, use the same local invitation as [Join](README.md#join). Alternatively set `MP_HOST` to a verified host alias and optionally set `MP_IDENTITY` and `MP_SSH_CONFIG`. Run the following in a terminal. Enter message text when prompted, or provide one line on standard input.
