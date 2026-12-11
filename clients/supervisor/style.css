@@ -99,3 +99,10 @@ footer button {border:none; background:none; color:var(--blue)}
 #receipt code {display:block; overflow-wrap:anywhere; user-select:all; font-size:13px; margin-bottom:12px}
 #receipt input {font:13px ui-monospace,monospace; padding:8px; width:min(100%,560px); display:block; border:1px solid #97a8c0; border-radius:5px; margin:4px 0}
 #comparison:not(:empty) {display:inline-block; padding:6px 10px; border-radius:5px; margin-top:4px}
+
+/* Keep event numbers and status labels intact beside long artifact digests. */
+#events code {flex-shrink:0}
+#events span {min-width:0}
+.state {white-space:nowrap; display:inline-block}
+footer {flex-wrap:wrap}
+footer a {color:var(--blue)}
