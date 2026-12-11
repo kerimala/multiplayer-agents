@@ -132,9 +132,18 @@ fn socket_roundtrip_keeps_one_request_per_connection() {
         .write_all(b"runtime status\nsupervisor next\n")
         .unwrap();
     b.handle(server).unwrap();
-    let mut line = String::new();
-    client.read_to_string(&mut line).unwrap();
-    let status: Value = serde_json::from_str(&line).unwrap();
+    // The broker has already closed. Its buffered reply must still be read.
+    let status: Value = serde_json::from_slice(&read_reply(client).unwrap()).unwrap();
     assert_eq!(status["agent"], "runtime");
     assert_eq!(status["assignment"]["task"], "fingerprint");
+}
+
+#[test]
+fn bridge_requires_a_complete_bounded_reply() {
+    assert!(read_reply(&b""[..]).is_err());
+    assert!(read_reply(&b"truncated"[..]).is_err());
+    let mut oversized = vec![b'x'; MAX_REPLY];
+    oversized.push(b'\n');
+    assert!(read_reply(&oversized[..]).is_err());
+    assert_eq!(read_reply(&oversized[1..]).unwrap().len(), MAX_REPLY);
 }
