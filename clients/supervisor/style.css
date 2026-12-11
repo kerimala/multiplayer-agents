@@ -94,12 +94,12 @@ footer button {border:none; background:none; color:var(--blue)}
   .task {font-size:15px}
 }
 
+#watch:not([hidden]) {display:flex; align-items:center; gap:12px; margin:18px 0 -7px}
+#follow {flex:none; font-size:13px}
+#notice {overflow-wrap:anywhere}
+
 #receipt {margin-top:12px; font-size:13px; color:#344769}
 #receipt summary {color:var(--blue); cursor:pointer; font-weight:580; width:fit-content}
 #receipt code {display:block; overflow-wrap:anywhere; user-select:all; font-size:13px; margin-bottom:12px}
 #receipt input {font:13px ui-monospace,monospace; padding:8px; width:min(100%,560px); display:block; border:1px solid #97a8c0; border-radius:5px; margin:4px 0}
 #comparison:not(:empty) {display:inline-block; padding:6px 10px; border-radius:5px; margin-top:4px}
-
-#watch:not([hidden]) {display:flex; align-items:center; gap:12px; margin:18px 0 -7px}
-#follow {flex:none; font-size:13px}
-#notice {overflow-wrap:anywhere}

@@ -211,6 +211,8 @@ function detach(message = "") {
   }
 }
 
+// Cancel any pending file read before the sample loader restores the page.
+el("reset").addEventListener("click", () => detach());
 el("watch").hidden = typeof window.showOpenFilePicker !== "function";
 el("follow").onclick = async () => {
   if (following) return detach("Following stopped. Showing the last snapshot.");
@@ -286,5 +288,5 @@ el("file").onchange = async e => {
     if (request === id) el("error").textContent = "Could not load " + file.name + ". " + error.message + " Previous replay retained.";
   }
 };
-el("reset").onclick = () => { detach(); request++; load(el("sample").textContent.trim(), "Sample recording"); };
+el("reset").onclick = () => { request++; load(el("sample").textContent.trim(), "Sample recording"); };
 el("reset").click();
