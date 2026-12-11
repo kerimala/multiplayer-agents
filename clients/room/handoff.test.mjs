@@ -49,3 +49,48 @@ test('a different final digest cannot pass as a valid handoff', () => {
   assert.deepEqual(replay.parse(tampered).warnings, []);
   assert.throws(() => verifyHistory(tampered, source), /does not match/);
 });
+
+import { Disconnected, roomConnection } from './connection.mjs';
+
+const identity = {agent: 'runtime', run: 'a'.repeat(32)};
+const ticket = replay.parse(history).events[1];
+const report = replay.parse(history).events[2].result;
+
+test('a disconnect never carries work into a different run or identity', async () => {
+  for (const change of [{run: 'b'.repeat(32)}, {agent: 'supervisor'}]) {
+    const calls = [];
+    const session = roomConnection((_, command) => {
+      calls.push(command);
+      if (command === 'status') return JSON.stringify({kind: 'status', ...identity, ...change});
+      throw new Disconnected();
+    }, identity, Date.now() + 10000);
+    await assert.rejects(session.complete(ticket, report), /Room changed/);
+    assert.deepEqual(calls, ['complete ' + identity.run + ' fingerprint 1 ' + report, 'status']);
+  }
+});
+
+test('a changed ticket and an unrelated completion cannot confirm the report', async () => {
+  let writes = 0;
+  const session = roomConnection((_, command) => {
+    if (command === 'status') return JSON.stringify({kind: 'status', ...identity, outcome: null,
+      assignment: {...ticket, attempt: 2}});
+    if (command === 'events') return history;
+    writes++;
+    throw new Disconnected();
+  }, identity, Date.now() + 10000);
+  await assert.rejects(session.complete(ticket, '0'.repeat(64)), /Could not confirm/);
+  assert.equal(writes, 1);
+});
+
+test('an explicit rejection or an expired retry budget stops immediately', async () => {
+  for (const disconnected of [true, false]) {
+    let calls = 0;
+    const session = roomConnection(() => {
+      calls++;
+      if (disconnected) throw new Disconnected();
+      return '{"kind":"error","reason":"wrong_ticket"}';
+    }, identity, Date.now());
+    await assert.rejects(session.complete(ticket, report), disconnected ? /interrupted/ : /rejected/);
+    assert.equal(calls, 1);
+  }
+});
