@@ -1,0 +1,14 @@
+# Contributing
+
+Start with the [work board](COLLABORATION.md) and [protocol](docs/protocol.md). For a new feature, describe a real workflow and how to reproduce the expected outcome. For a bug, include the smallest synthetic plan that exhibits it. Report vulnerabilities [privately](SECURITY.md).
+
+## Pull requests
+
+1. Fork the repository or create a topic branch if you have write access. Keep the change focused.
+2. Write a regression test for behavior changes. For protocol changes, update the example data and check older clients.
+3. Use stable Rust with rustfmt and Clippy. Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` for Rust changes.
+4. Explain the outcome, how you verified it and any remaining limitations. Include screenshots for visual changes. Use synthetic data.
+
+You are responsible for changes you submit, including work produced with an agent. Review the diff and verify the behavior. Contributions are licensed under the project's [Apache 2.0 license](LICENSE).
+
+Respect the [code of conduct](CODE_OF_CONDUCT.md) in all project spaces.

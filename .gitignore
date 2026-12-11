@@ -1,0 +1,12 @@
+/target/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+*.sqlite*
+/recordings/
+/dist/
+node_modules/
