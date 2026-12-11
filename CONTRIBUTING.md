@@ -7,7 +7,8 @@
 1. Fork the repository or create a topic branch if you have write access. Keep the change focused.
 2. Write a regression test for behavior changes. For protocol changes, update the example data and check older clients.
 3. Use stable Rust with rustfmt and Clippy. Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` for Rust changes.
-4. Explain the outcome, how you verified it and any remaining limitations. Include screenshots for visual changes. Use synthetic data.
+4. For room changes, [run both clients](ops/room/README.md#try-both-clients-locally). For the local worker, also run the [failure tests](ops/room/worker.md#reproduce-the-failure-tests) with Node 24 or newer.
+5. Explain the outcome, how you verified it and any remaining limitations. Include screenshots for visual changes. Use synthetic data.
 
 You are responsible for changes you submit, including work produced with an agent. Review the diff and verify the behavior. Contributions are licensed under the project's [Apache 2.0 license](LICENSE).
 
