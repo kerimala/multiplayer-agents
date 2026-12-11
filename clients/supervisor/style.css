@@ -30,7 +30,7 @@ section+section {margin-top:22px}
 #step {min-width:40px; flex:1; margin-left:12px; accent-color:var(--blue); cursor:pointer}
 #timeline {margin:0 22px; max-height:430px; overflow:auto; padding-right:3px}
 .developer {font-size:12px; font-weight:600; color:var(--muted); margin:7px 0; overflow-wrap:anywhere}
-.lane {display:grid; grid-template-columns:minmax(74px,18%) 1fr; align-items:center; margin-bottom:13px}
+.lane {display:grid; grid-template-columns:minmax(90px,18%) 1fr; align-items:center; margin-bottom:13px}
 .agent {font-weight:600; overflow-wrap:anywhere; padding-right:6px}
 .agent span,td small {display:block; font-size:12px; font-weight:400; color:var(--muted)}
 .track {position:relative; height:48px; background:#f7f9fb linear-gradient(90deg,#dfe4ec 1px, transparent 1px); border-block:1px solid #e8ebf1}
@@ -93,6 +93,10 @@ footer button {border:none; background:none; color:var(--blue)}
   .details td {padding:12px 15px}
   .task {font-size:15px}
 }
+
+#watch:not([hidden]) {display:flex; align-items:center; gap:12px; margin:18px 0 -7px}
+#follow {flex:none; font-size:13px}
+#notice {overflow-wrap:anywhere}
 
 #receipt {margin-top:12px; font-size:13px; color:#344769}
 #receipt summary {color:var(--blue); cursor:pointer; font-weight:580; width:fit-content}
