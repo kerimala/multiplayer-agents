@@ -2,6 +2,17 @@
 
 This pilot connects two enrolled devices over SSH. One fingerprints a synthetic recording. The other fetches its own copy, checks the digest and runs the supervisor tests locally. The first client wakes up to compare the results. Both verify the same v1 event history. Only digest references cross the reporting interface. The server sees all room metadata and results.
 
+## Try both clients locally
+
+On macOS or Linux, install stable Rust, Python 3 and Node 20+. Run these commands from the repository root.
+
+```sh
+cargo build --locked --bin multiplayer-room
+python3 scripts/check_room.py
+```
+
+The check starts a temporary broker and two instances of the regular client. A local transport substitutes for SSH and serves the [recorded input](../../docs/fixtures/room-source.jsonl). No enrollment or VPS is required. The clients must finish, reconnect, detect changed input and reproduce the [eight original events](../../docs/fixtures/room.jsonl) byte for byte. Test SSH authentication separately on enrolled devices.
+
 ## Join
 
 Use a trusted checkout of this branch, Node 20+ and OpenSSH. For an enrolled machine with a private `clients/room/room.invite` file, open **Join.command** on macOS or **Join.cmd** on Windows. The launcher can also prompt for a previously configured SSH alias. On Linux or in an agent terminal, run

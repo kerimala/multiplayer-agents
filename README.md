@@ -54,7 +54,7 @@ The diagram shows tasks. The team decides who can take them. One developer can b
 
 Open the [room trace](docs/fixtures/room.jsonl) in the supervisor. One client fingerprints a [synthetic recording](docs/fixtures/room-source.jsonl), the other runs the supervisor tests, and the first compares their results. Inspect the final task to see both input digests. The files contain synthetic data from a two-device test.
 
-See the [local worker tests](docs/handoff.md) to reproduce disconnection, recovery and cancellation offline.
+Run [both room clients locally](ops/room/README.md#try-both-clients-locally) to reproduce the handoff without a server account. The [local worker tests](docs/handoff.md) cover disconnection, recovery and cancellation.
 
 ## Use the CLI
 
