@@ -17,7 +17,7 @@ function receipt(item, request, actor) {
     throw new Error('Request identity changed.');
   if (item.reply === null) return {id, state:item.owner ? 'claimed' : 'pending'};
   if (!isMessage(item.reply)) throw new Error('Invalid reply.');
-  if (text === 'mp:check') {
+  if (text === 'mp:check' || text.startsWith('mp:check ')) {
     const trace = readFileSync(join(project, 'docs/fixtures/room.jsonl'));
     const source = readFileSync(join(project, 'docs/fixtures/room-source.jsonl'));
     const events = verifyHistory(trace.toString('utf8'), source);
@@ -30,6 +30,21 @@ function receipt(item, request, actor) {
   }
   // Never echo arbitrary replies, convert them to approvals, or start a new turn.
   return {id, state:'unverified'};
+}
+
+// A read-only lookup cannot fall back to send, even after a disconnect.
+export async function readReceipt({actor, peer, id, query, current, signal}) {
+  if (![actor, peer, id].every(isId) || actor === peer) throw new Error('Invalid request.');
+  signal.throwIfAborted();
+  if (!current()) throw new Error('Enrollment changed.');
+  const {items} = snapshot(await query({op:'list'}, signal), actor);
+  signal.throwIfAborted();
+  if (!current()) throw new Error('Enrollment changed.');
+  const item = items.find(row => row.id === id);
+  const text = item?.text;
+  if (!item || !(text === 'mp:check' || text.startsWith('mp:check ') ||
+      (text.startsWith('mp:propose ') && text.slice('mp:propose '.length).trim()))) throw new Error('Unknown worker request.');
+  return receipt(item, {id, to:peer, text}, actor);
 }
 
 export async function sendRequest({actor, peer, id, proposal, query, current, signal, polls = 10}) {

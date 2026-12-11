@@ -38,6 +38,14 @@ printf '%s\n' 'Add an exported isDigest helper for lowercase hexadecimal SHA-256
 
 The sender supplies the `mp:propose` prefix. The receiver chooses the file, model and tests locally. No proposal is applied or published automatically.
 
+## Check an existing receipt without sending
+
+```sh
+node clients/agent-messages/send.mjs runtime supervisor check-01 status
+```
+
+This action reads one snapshot. It never submits, claims or replies, even if the ID is missing or the connection drops. It checks the original sender, peer and request ID, then uses the stored operation to interpret the reply. It accepts both bare and labeled `mp:check` messages and `mp:propose` requests. Use this when the original text is unavailable.
+
 ## Interrupted requests
 
 Submit the same ID, peer, operation and text to check status. The sender first reads the existing item. A conflicting request with that ID fails. After a lost acknowledgement it rechecks the inbox and retries the original send only when the item is absent. The worker owns execution recovery and its local journal.

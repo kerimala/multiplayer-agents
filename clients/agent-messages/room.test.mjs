@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Disconnected } from '../room/connection.mjs';
 import { perform } from '../room/worker/adapter.mjs';
-import { sendRequest } from './room.mjs';
+import { readReceipt, sendRequest } from './room.mjs';
 
 const route = {actor:'runtime', peer:'supervisor', id:'check-1', polls:0,
   current:() => true, signal:new AbortController().signal};
@@ -87,4 +87,21 @@ test('a previously observed claim cannot roll back to pending or disappear', asy
   const query = () => calls++ ? list(pending) : list(claimed);
   await assert.rejects(sendRequest({...route, query, polls:1}), /history/);
   assert.equal(calls, 2);
+});
+
+test('status only lists, including for labeled checks, unknown IDs and dropped responses', async () => {
+  const {reply} = await perform('mp:check pilot', null, route.signal);
+  const calls = [];
+  const query = req => {
+    calls.push(req);
+    return list({...pending, text:'mp:check pilot', owner:route.peer, reply});
+  };
+  assert.equal((await readReceipt({...route, query})).state, 'matched');
+  await assert.rejects(readReceipt({...route, query, id:'absent'}), /Unknown/);
+  await assert.rejects(readReceipt({...route, query, peer:'other'}), /identity/);
+  await assert.rejects(readReceipt({...route, query:req => {
+    calls.push(req);
+    throw new Disconnected();
+  }}), Disconnected);
+  assert.deepEqual(calls, Array.from({length:4}, () => ({op:'list'})));
 });

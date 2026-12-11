@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { enrollment } from '../room/ssh.mjs';
-import { sendRequest } from './room.mjs';
+import { readReceipt, sendRequest } from './room.mjs';
 
 async function readProposal() {
   if (process.stdin.isTTY) throw new Error('Pipe one proposal line on stdin.');
@@ -16,8 +16,8 @@ async function readProposal() {
 }
 
 const [actor, peer, id, operation, ...extra] = process.argv.slice(2);
-if (!['check','propose'].includes(operation) || extra.length) {
-  console.error('Usage: node clients/agent-messages/send.mjs ACTOR PEER ID check|propose');
+if (!['check','propose','status'].includes(operation) || extra.length) {
+  console.error('Usage: node clients/agent-messages/send.mjs ACTOR PEER ID check|propose|status');
   process.exitCode = 1;
 } else {
   const tmp = mkdtempSync(join(tmpdir(), 'mp-request-'));
@@ -28,7 +28,8 @@ if (!['check','propose'].includes(operation) || extra.length) {
     process.once('SIGINT', cancel);
     process.once('SIGTERM', cancel);
     const device = enrollment();
-    const result = await sendRequest({actor, peer, id, proposal, query:device.connect(tmp),
+    const request = operation === 'status' ? readReceipt : sendRequest;
+    const result = await request({actor, peer, id, proposal, query:device.connect(tmp),
       current:device.current, signal:stop.signal});
     console.log(JSON.stringify(result));
     if (result.state !== 'matched') process.exitCode = 2;

@@ -10,7 +10,7 @@ import { Disconnected } from '../room/connection.mjs';
 import { Journal } from '../room/worker/journal.mjs';
 import { listen } from '../room/worker/listen.mjs';
 import { project } from '../room/worker/adapter.mjs';
-import { sendRequest } from './room.mjs';
+import { readReceipt, sendRequest } from './room.mjs';
 
 // Exercise the real broker and worker. Only the enrolled SSH bridge is replaced
 // here by local test identities. Never load a private invitation in CI.
@@ -30,8 +30,8 @@ test('a live room worker handles one addressed check after a lost send receipt',
   for (let n = 0; !existsSync(path) && n < 200; n++) await delay(20);
   assert.ok(existsSync(path), 'Build multiplayer-room first');
   const exchange = actor => async (request, signal) => {
-    const socket = connect({path, signal, allowHalfOpen:true});
-    socket.end(actor + ' ' + JSON.stringify(request) + '\n');
+    const socket = connect({path, signal});
+    socket.write(actor + ' ' + JSON.stringify(request) + '\n');
     let body = '';
     socket.setEncoding('utf8');
     for await (const chunk of socket) body += chunk;
@@ -59,6 +59,7 @@ test('a live room worker handles one addressed check after a lost send receipt',
   ]);
   assert.equal(receipt.state, 'matched');
   assert.deepEqual(await sendRequest(route), receipt);
+  assert.deepEqual(await readReceipt(route), receipt);
   assert.equal(sends, 1);
   assert.equal(journal.session().spent, 1);
   const human = (await runtime({op:'list'}, signal)).items.find(item => item.id === 'human');
