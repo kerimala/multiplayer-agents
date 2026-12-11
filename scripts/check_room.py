@@ -13,16 +13,47 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "docs/fixtures"
+MAX_REPLY = 2 * 1024 * 1024
 
 
 def request(actor, command, path="room.sock"):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(15)
         sock.connect(str(path))
-        sock.sendall(f"{actor} {command}\n".encode("ascii"))
-        sock.shutdown(socket.SHUT_WR)
-        with sock.makefile("rb") as stream:
-            return stream.read()
+        return roundtrip(sock, actor, command)
+
+
+def roundtrip(sock, actor, command):
+    # The newline completes the request. The broker may already have closed
+    # after replying, so go straight to reading the queued bytes.
+    sock.sendall(f"{actor} {command}\n".encode("ascii"))
+    with sock.makefile("rb") as stream:
+        reply = stream.read(MAX_REPLY + 1)
+    if len(reply) > MAX_REPLY or not reply.endswith(b"\n"):
+        raise RuntimeError("incomplete broker reply")
+    return reply
+
+
+def check_fast_reply(folder):
+    # Force the macOS race deterministically, without relying on scheduling.
+    class DelayedSender(socket.socket):
+        def sendall(self, data):
+            super().sendall(data)
+            with server.accept()[0] as peer:
+                peer.settimeout(3)
+                with peer.makefile("rb") as stream:
+                    if stream.readline() != b"runtime status\n":
+                        raise RuntimeError("unexpected request")
+                peer.sendall(b'{"kind":"status"}\n')
+
+    with socket.socket(socket.AF_UNIX) as server, DelayedSender(socket.AF_UNIX) as client:
+        server.bind(str(folder / "fast.sock"))
+        server.listen()
+        client.settimeout(3)
+        client.connect(server.getsockname())
+        if roundtrip(client, "runtime", "status") != b'{"kind":"status"}\n':
+            raise RuntimeError("lost reply after broker closed")
+    print("PASS · A fast broker can reply and close before the client starts reading.")
 
 
 def transport(args):
@@ -224,6 +255,8 @@ def main(drops):
     # Keep the absolute socket name below the Unix limit even on macOS runners.
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         folder = Path(tmp).resolve()
+        if not drops:
+            check_fast_reply(folder)
         with subprocess.Popen([binary, "serve", ROOT / "examples/room.json", "room.sock"], cwd=folder) as host:
             try:
                 deadline = time.monotonic() + 5

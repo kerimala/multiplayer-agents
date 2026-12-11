@@ -19,6 +19,7 @@ const INBOX: &str = "/run/multiplayer-inbox/control.sock";
 const MAX_MAIL: usize = 8192;
 const WAIT: Duration = Duration::from_secs(30);
 const MAX_REQUEST: usize = 384;
+const MAX_REPLY: usize = 2 * 1024 * 1024;
 const MAX_CONNECTIONS: usize = 24;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -76,15 +77,21 @@ fn bridge(actor: &str, request: &str, socket: &str) -> Result<()> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(WAIT + Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(3)))?;
+    // The newline frames the request. After a fast reply and close, a
+    // write-side shutdown can fail on macOS while the reply is still readable.
     writeln!(stream, "{actor} {request}")?;
-    stream.shutdown(std::net::Shutdown::Write)?;
-    let mut reply = Vec::new();
-    stream.take(2_097_153).read_to_end(&mut reply)?;
-    if reply.len() > 2_097_152 || reply.last() != Some(&b'\n') {
-        return Err("incomplete reply".into());
-    }
+    let reply = read_reply(stream)?;
     io::stdout().write_all(&reply)?;
     Ok(())
+}
+
+fn read_reply(stream: impl Read) -> Result<Vec<u8>> {
+    let mut reply = Vec::new();
+    stream.take(MAX_REPLY as u64 + 1).read_to_end(&mut reply)?;
+    if reply.len() > MAX_REPLY || reply.last() != Some(&b'\n') {
+        return Err("incomplete reply".into());
+    }
+    Ok(reply)
 }
 
 struct Broker {
