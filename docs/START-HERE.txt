@@ -1,0 +1,30 @@
+Multiplayer Agents | Developer preview
+
+1. Open Supervisor.html in a browser. No installation, account or network
+   connection is needed to view a recording.
+
+2. Select Replay. At event 4, three builders are working at once. Choose
+   First incident at the end of the run. Atlas loses the pages task and
+   Nova takes over. The next incident shows a late result being rejected.
+
+3. Return to the final event. Inspect links and coverage. Each should show
+   pages.v2 as its input. The six completed tasks produce package.v1.
+
+To run the example yourself, use the CLI from this extracted folder.
+Use a trusted build for your operating system and CPU. Preview binaries
+are unsigned. Follow your device's software policy.
+
+macOS or Linux
+  ./multiplayer demo
+  ./multiplayer demo --jsonl > my-run.jsonl
+
+Windows (Command Prompt)
+  multiplayer.exe demo
+  multiplayer.exe demo --jsonl > my-run.jsonl
+
+Use a fresh filename. Choose Open recording in Supervisor.html and select
+my-run.jsonl. Independent tasks may complete in a different order.
+
+The workers are synthetic. The CLI has no model account or remote execution
+access. Keep the run command's input private to a trusted local host.
+Use synthetic recordings only. See SECURITY.md and docs/protocol.md.

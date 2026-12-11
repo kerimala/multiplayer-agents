@@ -23,6 +23,11 @@ function describe(e) {
 function load(raw, name) {
   stop();
   const recording = Replay.parse(raw);
+  el("receipt").hidden = true;
+  el("receipt").open = false;
+  el("expected").value = "";
+  el("comparison").textContent = "";
+  el("digest").textContent = "";
   events = recording.events;
   expanded = null;
   incidents = events.filter(e => ["failed", "expired", "rejected"].includes(e.event));
@@ -191,6 +196,11 @@ el("play").onclick = () => {
   render(cursor === events.length ? 1 : cursor);
 };
 let request = 0;
+el("expected").oninput = () => {
+  const match = Replay.compareDigest(el("digest").textContent, el("expected").value);
+  el("comparison").textContent = match;
+  el("comparison").className = !match ? "" : match.startsWith("Match ") ? "completed" : "expired";
+};
 el("open").onclick = () => el("file").click();
 el("file").onchange = async e => {
   const file = e.target.files[0];
@@ -199,8 +209,20 @@ el("file").onchange = async e => {
   e.target.value = "";
   try {
     if (file.size > Replay.maxBytes) throw new Error("Choose a recording up to 4 MiB.");
-    const raw = await file.text();
-    if (request === id) load(raw, file.name);
+    const bytes = await file.arrayBuffer();
+    const raw = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+    // Compare the exact input, including a BOM and line endings, before any normalization.
+    let digest = null;
+    if (globalThis.crypto?.subtle) {
+      digest = await crypto.subtle.digest("SHA-256", bytes).catch(() => null);
+    }
+    if (request !== id) return;
+    load(raw, file.name);
+    el("digest").textContent = digest
+      ? Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("")
+      : "Digest unavailable in this browser.";
+    el("expected").disabled = !digest;
+    el("receipt").hidden = false;
   } catch (error) {
     if (request === id) el("error").textContent = "Could not load " + file.name + ". " + error.message + " Previous replay retained.";
   }
