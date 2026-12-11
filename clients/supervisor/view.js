@@ -142,7 +142,7 @@ function render(position) {
   el("play").disabled = events.length === 1;
   el("play").textContent = timer ? "Pause" : cursor === events.length ? "Replay" : "Play";
   el("counter").textContent = "Event " + cursor + " / " + events.length;
-  el("status").textContent = run.outcome || (run.paused ? "Paused" : cursor === events.length ? "Incomplete" : "In progress");
+  el("status").textContent = run.outcome || (run.paused ? "Paused" : following ? "Live" : cursor === events.length ? "Incomplete" : "In progress");
   el("status").className = run.outcome === "success" ? "completed" : "active";
   const tasks = [...run.tasks.values()];
   el("summary").textContent = new Set([...run.agents.values()].map(a => a.developer)).size +
@@ -183,11 +183,12 @@ function stop() {
   timer = null;
   if (events) el("play").textContent = cursor === events.length ? "Replay" : "Play";
 }
-function seek(seq) { stop(); render(seq); }
+function seek(seq) { if (following) detach("Following stopped for playback."); stop(); render(seq); }
 el("prev").onclick = () => seek(cursor - 1);
 el("next").onclick = () => seek(cursor + 1);
 el("step").oninput = e => seek(Number(e.target.value));
 el("play").onclick = () => {
+  if (following) detach("Following stopped for playback.");
   if (timer) return stop();
   timer = setInterval(() => {
     if (cursor + 1 === events.length) stop();
@@ -196,6 +197,65 @@ el("play").onclick = () => {
   render(cursor === events.length ? 1 : cursor);
 };
 let request = 0;
+let following = false;
+let pollTimer;
+function detach(message = "") {
+  clearTimeout(pollTimer);
+  el("follow").textContent = "Follow file";
+  el("notice").textContent = message;
+  if (following) {
+    following = false;
+    request++;
+    stop();
+    render(cursor);
+  }
+}
+
+// Cancel any pending file read before the sample loader restores the page.
+el("reset").addEventListener("click", () => detach());
+el("watch").hidden = typeof window.showOpenFilePicker !== "function";
+el("follow").onclick = async () => {
+  if (following) return detach("Following stopped. Showing the last snapshot.");
+  let handle;
+  const previousRequest = request;
+  try {
+    [handle] = await window.showOpenFilePicker({multiple:false});
+  } catch (error) {
+    if (error.name !== "AbortError") el("error").textContent = "Cannot follow this file. Try Open recording.";
+    return;
+  }
+  if (previousRequest !== request) return;
+  const id = ++request;
+  following = true;
+  stop();
+  el("follow").textContent = "Stop following";
+  el("notice").textContent = "Waiting for a full event. Previous view retained.";
+  let previous = "";
+  async function poll() {
+    try {
+      const file = await handle.getFile();
+      if (id !== request) return;
+      if (file.size > Replay.maxBytes) throw new Error("Recording too large.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (id !== request) return;
+      const snapshot = Replay.follow(previous, bytes);
+      if (snapshot) {
+        const keep = previous ? expanded : null;
+        load(snapshot.raw, file.name);
+        previous = snapshot.raw;
+        if (keep) { expanded = keep; render(cursor); }
+        if (snapshot.finished) return detach("Run finished.");
+        el("warnings").textContent = "";
+        el("notice").textContent = "Following local file · read only";
+      }
+      pollTimer = setTimeout(poll, 1000);
+    } catch (error) {
+      if (id === request) detach("Following stopped. " + error.message);
+    }
+  }
+  await poll();
+};
+
 el("expected").oninput = () => {
   const match = Replay.compareDigest(el("digest").textContent, el("expected").value);
   el("comparison").textContent = match;
@@ -205,6 +265,7 @@ el("open").onclick = () => el("file").click();
 el("file").onchange = async e => {
   const file = e.target.files[0];
   if (!file) return;
+  detach();
   const id = ++request;
   e.target.value = "";
   try {

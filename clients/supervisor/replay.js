@@ -158,6 +158,22 @@ const Replay = (() => {
     return actual === expected ? "Match · identical file bytes." : "Mismatch · check which recording was shared.";
   }
 
-  return {parse, at, explain, compareDigest, maxBytes};
+  // Inspect complete, newline-terminated records only. Decode after finding the
+  // last LF so an in-progress multi-byte character cannot interrupt a run.
+  function follow(previous, bytes) {
+    check(bytes.length <= maxBytes, "Recording too large.");
+    const end = bytes.lastIndexOf(10) + 1;
+    const raw = new TextDecoder("utf-8", {fatal:true}).decode(bytes.subarray(0, end));
+    check(raw.startsWith(previous), "Recording changed or truncated. Reopen to follow a new run.");
+    if (raw === previous) return null;
+    const {events, warnings} = parse(raw);
+    const warning = warnings.find(w => w !== "Incomplete recording. No terminal event.");
+    check(!warning, warning);
+    const finished = events.at(-1).event === "finished";
+    check(!finished || end === bytes.length, "Unexpected bytes after the final event.");
+    return {raw, finished};
+  }
+
+  return {parse, follow, at, explain, compareDigest, maxBytes};
 })();
 if (typeof module !== "undefined") module.exports = Replay;

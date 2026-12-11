@@ -12,6 +12,8 @@ No install, account or API key. Select **Replay** to watch five workers build a 
 
 In a [shared room](ops/room/README.md), send a request to one teammate or [drop an idea into the queue](ops/room/inbox.md) for anyone to claim. You can keep working while a teammate picks it up and sends back a result.
 
-**Developer preview.** The browser plays recorded runs. The local demo uses built-in workers. The SSH pilot supports messages and replay checks on enrolled devices. Automatic startup of coding assistants is still in development.
+[Start a local worker](ops/room/worker.md) to handle checks automatically. On Apple silicon, you can also allow a local model to propose a change to one file and test it against examples you choose.
+
+**Developer preview.** The browser plays recorded runs. The local demo uses built-in workers. Team handoffs require enrolled devices. Code proposals stay on the receiving device for review.
 
 [How it works](docs/protocol.md) · [Roadmap](PLAN.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)

@@ -8,7 +8,7 @@ A room has a changing set of developers, each with a set of independently author
 | --- | --- | --- |
 | Local Rust runtime | Three parallel builders, two concurrent checks and a packaging step. Lose a builder mid-run, reassign its task and reject its late result. | Reproducible CLI run, validated task graph, concurrency and failure tests. |
 | Supervisor | Load a recording locally, follow ownership changes and inspect accepted results by developer, agent and attempt. | Replay the reference trace and a real run without executing any recorded input. |
-| Local workers | Host independent agent sessions behind explicit local grants and a safe stop mechanism. Start with a synthetic adapter, then test T3 Code and Codex. | Automatic handoff, human approval isolation, cancellation and bounded spending. |
+| Local workers | The [room worker](ops/room/worker.md) accepts bounded fixture checks and optional offline code proposals. Extend the same safeguards to additional coding hosts. | Automatic handoff, human approval isolation, cancellation, local checks and recovery after a lost reply. |
 | Team rooms | Build a durable relay with authenticated membership, encrypted delivery, reconnects and revocation. Keep provider credentials on each developer's device. | Multiple accounts across separate networks. Exercise offline catch-up, replay rejection, membership changes and recovery after process failure. |
 | Distribution | Ship signed builds, a local onboarding flow and a versioned Compose package for a single relay with automatic TLS. | An independent contributor can reproduce the demo and restore a deployment from backup. |
 

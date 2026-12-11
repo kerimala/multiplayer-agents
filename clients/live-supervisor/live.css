@@ -1,0 +1,13 @@
+#watch, #open, #status, footer {display:none !important}
+#session {margin:24px auto; padding:22px}
+#session p {color:var(--muted); margin:10px 0}
+#session small {display:block; margin-top:12px}
+#connect {max-width:620px}
+#session .actions {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+#token {font:inherit; border:1px solid var(--line); border-radius:7px; padding:8px; flex:1; min-width:110px}
+#join, #session [data-op=start], #session [data-op=resume] {color:white; background:var(--blue); border-color:var(--blue)}
+#phase {color:var(--blue); font-weight:600; text-transform:capitalize}
+[data-op=stop], #connection {color:#ac322a}
+#connection:not(:empty) {display:block; margin-top:12px}
+#session button:disabled {opacity:.55}
+@media (max-width:550px) {#session {padding:14px} #session button {padding:7px 10px; font-size:13px}}
