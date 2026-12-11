@@ -1,6 +1,6 @@
 # Contributing
 
-Start with the [work board](COLLABORATION.md) and [protocol](docs/protocol.md). For a new feature, describe a real workflow and how to reproduce the expected outcome. For a bug, include the smallest synthetic plan that exhibits it. Report vulnerabilities [privately](SECURITY.md).
+[Suggest an idea](https://github.com/kerimala/multiplayer-agents/issues/new?template=idea.yml) in one sentence, or pick a task from the [team queue](COLLABORATION.md). See the [protocol](docs/protocol.md) for runtime changes. For a new feature, describe a real workflow and how to reproduce the expected outcome. For a bug, include the smallest synthetic plan that exhibits it. Report vulnerabilities [privately](SECURITY.md).
 
 ## Pull requests
 
