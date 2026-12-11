@@ -35,11 +35,15 @@ jobs:
           package-manager-cache: false
       - name: Verify the worker handoff recordings with the supervisor
         run: node --test clients/room/handoff.test.mjs
+      - name: Check the local worker and isolated proposal verifier
+        run: |
+          npm ci --prefix clients/room/worker --ignore-scripts --no-audit --no-fund
+          node --test clients/room/worker.test.mjs
       - name: Run both room clients against a fresh local broker
         if: runner.os != 'Windows'
         run: |
           cargo +stable build --locked --bin multiplayer-room
-          python3 scripts/check_room.py
+          python3 scripts/check_room.py --worker
       - name: Replay a fresh Rust run and reject a truncated copy
         shell: bash
         run: |
