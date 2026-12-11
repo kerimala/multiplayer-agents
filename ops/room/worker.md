@@ -65,6 +65,20 @@ Each assignment gets a fresh offline model process in a temporary directory, a 4
 
 Only a fixed status and digest return to the room on success. Use `node clients/room/worker.mjs export ID` to save a proposal as local text for review. The command refuses to overwrite an existing export. Review the entire diff and rerun project checks before applying anything. No automatic application, commit or push is available.
 
+### Start a fresh Codex CLI session for each proposal
+
+On Apple silicon, the same local MLX model can serve one [non-interactive Codex CLI](https://developers.openai.com/codex/noninteractive/) session per proposal. Set `CODEX_BIN` to the absolute path of a trusted native Codex executable. The pilot used Codex CLI 0.177.1. Use the same interpreter, model and verifier installation as above.
+
+```sh
+node clients/room/worker.mjs start runtime --jobs 1 --minutes 5 \
+  --file clients/room/worker/validate.mjs --cases examples/worker-cases.json \
+  --python "$MLX_PYTHON" --model "$MLX_MODEL" --codex "$CODEX_BIN"
+```
+
+Send the example proposal above from the approved device. The worker starts `codex exec` only after a claim. It passes the selected source and edit on standard input, with a temporary home, an ephemeral session and a read-only sandbox. The worker configures no hosted model or account. It disables shell tools, web search, apps and plugins. Existing chats and approval prompts stay separate.
+
+An authenticated loopback provider accepts one matching generation request, forwards only the fixed instructions and selected input to MLX, and returns a single text message. The CLI result must match that message before the same syntax and behavior checks run. A failed or incompatible CLI consumes the job and never falls back to another provider. The worker closes the provider and removes the temporary directory on normal exit or cancellation. Trust the installed CLI and local machine, including any system-wide configuration. A hard crash can leave temporary files behind.
+
 ## Supervise a listener
 
 Use a second terminal in the same checkout.
@@ -90,9 +104,9 @@ Use `run` after a crash. A new `start` replaces the grant and cannot finish anot
 Install the verifier dependencies above, then run the worker tests on Node 24+. On Linux or macOS also run the broker check.
 
 ```sh
-node --test clients/room/worker.test.mjs
+node --test clients/room/worker.test.mjs clients/room/codex.test.mjs
 cargo build --locked --bin multiplayer-room
 python3 scripts/check_room.py --worker
 ```
 
-The broker check uses two local clients and a synthetic generator. It queues an idea during generation, drops a reply acknowledgement, kills the listener and checks recovery. The test needs no enrollment, live model or second device. Verify actual delivery and model output separately with two enrolled hosts.
+The broker check uses two local clients and a synthetic generator. It queues an idea during generation, drops a reply acknowledgement, kills the listener and checks recovery. The Codex tests use a synthetic CLI client to exercise the loopback provider and cancellation. The tests need no enrollment, live model or second device. Verify actual delivery and model output separately with two enrolled hosts.

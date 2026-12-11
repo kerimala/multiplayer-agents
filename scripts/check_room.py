@@ -177,7 +177,7 @@ def check_worker(folder, exchange):
     worker.mkdir(parents=True)
     for name in ("worker.mjs", "connection.mjs", "ssh.mjs", "proof.mjs"):
         shutil.copyfile(ROOT / "clients/room" / name, client / name)
-    for name in ("adapter.mjs", "journal.mjs", "listen.mjs", "validate.mjs", "check.mjs"):
+    for name in ("adapter.mjs", "codex.mjs", "journal.mjs", "listen.mjs", "validate.mjs", "check.mjs"):
         shutil.copyfile(ROOT / "clients/room/worker" / name, worker / name)
     (worker / "node_modules").symlink_to(ROOT / "clients/room/worker/node_modules", target_is_directory=True)
     (client.parent / "supervisor").mkdir()

@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { accessSync, constants, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyHistory } from '../proof.mjs';
+import { codexSession } from './codex.mjs';
 
 export const project = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 export const digest = data => createHash('sha256').update(data).digest('hex');
@@ -22,10 +23,15 @@ function source(file) {
 
 // A grant names exactly one immutable input. No paths or tool options come
 // from the request. Keep the venv interpreter path (it can be a symlink).
-export function bindCode({ file, cases, python, model }) {
-  if (!file && !cases && !python && !model) return null;
+export function bindCode({ file, cases, python, model, codex }) {
+  if (!file && !cases && !python && !model && codex === undefined) return null;
   if (!file || !cases || !python || !model || !statSync(python).isFile() || !statSync(model).isDirectory()) {
     throw new Error('Specify a source file, local cases, MLX interpreter and installed model together.');
+  }
+  if (codex !== undefined) {
+    if (!isAbsolute(codex) || !statSync(codex).isFile()) throw new Error('Select an absolute Codex CLI path.');
+    codex = realpathSync(codex);
+    accessSync(codex, constants.X_OK);
   }
   // Fail before claiming work if the optional local verifier is missing.
   import.meta.resolve('quickjs-emscripten-core');
@@ -39,7 +45,7 @@ export function bindCode({ file, cases, python, model }) {
         Array.isArray(args) && args.length <= 8 && args.every(scalar) && scalar(expect))) {
     throw new Error('Invalid cases.');
   }
-  return { file, base: digest(source(file)), python: resolve(python), model: realpathSync(model), cases: examples };
+  return { file, base: digest(source(file)), python: resolve(python), model: realpathSync(model), cases: examples, codex };
 }
 
 function approvedCode(code) {
@@ -48,13 +54,13 @@ function approvedCode(code) {
   return input;
 }
 
-function run(binary, args, input, cwd, signal, timeout = 90000) {
+function run(binary, args, input, cwd, signal, timeout = 90000, env = {}) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const child = execFile(binary, args, {
       cwd, signal, killSignal: 'SIGKILL', timeout, maxBuffer: 32768,
       env: { HOME: cwd, TMPDIR: cwd, HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1',
-        TOKENIZERS_PARALLELISM: 'false' },
+        TOKENIZERS_PARALLELISM: 'false', ...env },
     }, (error, output) => error ? reject(new Error('Local check failed.')) : resolve(output));
     child.stdin.on('error', () => {});
     child.stdin.end(input);
@@ -80,9 +86,20 @@ export async function perform(task, code, signal) {
   const dir = mkdtempSync(join(tmpdir(), 'mp-proposal-'));
   try {
     const adapter = fileURLToPath(new URL('propose.py', import.meta.url));
-    const output = await run(code.python, ['-I', '-B', adapter, code.model],
-      JSON.stringify({ source: input, edit: task.slice('mp:propose '.length) }), dir, signal);
-    const proposal = JSON.parse(output);
+    const job = {
+      instructions: 'Edit a small JavaScript module. Return only the full updated module, ' +
+        'without Markdown or explanations. Preserve unrelated code.',
+      source: input, edit: task.slice('mp:propose '.length),
+    };
+    async function generate(request, budget) {
+      const output = await run(code.python, ['-I', '-B', adapter, code.model],
+        JSON.stringify(request), dir, budget);
+      return JSON.parse(output);
+    }
+    const proposal = code.codex
+      ? await codexSession(dir, job, signal, generate, (args, prompt, env, budget) =>
+        run(code.codex, args, prompt, dir, budget, 90000, env))
+      : await generate(job, signal);
     if (typeof proposal !== 'string' || !proposal.trim() || proposal.trim() === input.trim() ||
         Buffer.byteLength(proposal) > 16384) throw new Error('No usable edit.');
     await verify(proposal, code.cases, dir, signal);

@@ -10,7 +10,8 @@ import { Journal } from './worker/journal.mjs';
 import { listen, snapshot } from './worker/listen.mjs';
 
 const usage = `node clients/room/worker.mjs start PEER [--ideas] [--jobs 4] [--minutes 30]
-    [--file project/module.mjs --cases EXAMPLES_JSON --python MLX_PYTHON --model MODEL_DIR]
+    [--file project/module.mjs --cases EXAMPLES_JSON --python MLX_PYTHON --model MODEL_DIR
+     [--codex ABSOLUTE_CLI_PATH]]
 node clients/room/worker.mjs status|pause|resume|stop|run|revoke
 node clients/room/worker.mjs export ID`;
 
@@ -24,7 +25,7 @@ function permission(args) {
     ideas: { type: 'boolean', default: false },
     jobs: { type: 'string', default: '4' }, minutes: { type: 'string', default: '30' },
     file: { type: 'string' }, cases: { type: 'string' },
-    python: { type: 'string' }, model: { type: 'string' },
+    python: { type: 'string' }, model: { type: 'string' }, codex: { type: 'string' },
   } });
   if (positionals.length !== 1 || !isId(positionals[0])) throw new Error('Invalid peer.');
   return { id: randomUUID(), project, peer: positionals[0], ideas: values.ideas, code: bindCode(values),

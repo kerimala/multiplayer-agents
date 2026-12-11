@@ -16,8 +16,7 @@ if not folder.is_dir():
 data = json.load(sys.stdin)
 model, tokenizer = load(folder, tokenizer_config={"local_files_only": True, "trust_remote_code": False})
 prompt = tokenizer.apply_chat_template([
-    {"role": "system", "content": "Edit a small JavaScript module. Return only the full updated module, "
-                                  "without Markdown or explanations. Preserve unrelated code."},
+    {"role": "system", "content": data["instructions"]},
     {"role": "user", "content": "Source:\n" + data["source"] + "\n\nEdit: " + data["edit"]},
 ], add_generation_prompt=True, enable_thinking=False)
 if len(prompt) > 4096:
