@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import replay from '../supervisor/replay.js';
+import { verifyHistory } from './proof.mjs';
 const { parse, at } = replay;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -71,6 +72,7 @@ async function connect() {
   const handled = new Set();
   const limit = started + 30 * 60 * 1000;
   let announced = false;
+  let lastRecording;
   while (Date.now() < limit) {
     if (current.kind !== 'idle') {
       valid(current.kind === 'status' && current.agent === agent && current.run === run,
@@ -78,10 +80,10 @@ async function connect() {
       if (current.outcome !== null) {
         valid(current.outcome === 'success', 'Run stopped or expired.');
         const raw = ssh('mpjoin', 'events').toString('utf8');
-        const { events, warnings } = parse(raw);
-        valid(!warnings.length && at(events, events.length).outcome === 'success'
-          && room('status').run === run, 'Could not verify the terminal event history.');
-        console.log('Room completed. Both checks agreed. ' + events.length + ' events verified.');
+        const count = verifyHistory(raw, lastRecording ?? ssh('mpviewer', 'replay'));
+        valid(room('status').run === run, 'Room changed during verification.');
+        console.log((handled.size ? 'Room completed. ' : 'Existing run verified. ') +
+          'Both checks agreed. ' + count + ' events verified.');
         return;
       }
     }
@@ -94,6 +96,7 @@ async function connect() {
       handled.add(a.task);
       const data = ssh('mpviewer', 'replay');
       const digest = sha(data);
+      lastRecording = data;
       const expected = a.task === 'compare' ? ['check-replay', 'fingerprint'] :
         a.task === 'check-replay' ? ['fingerprint'] : [];
       valid(JSON.stringify(Object.keys(a.inputs).sort()) === JSON.stringify(expected)

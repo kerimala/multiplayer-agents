@@ -7,7 +7,7 @@
 
 [Quickstart](#quickstart) · [Local protocol](docs/protocol.md) · [Roadmap](PLAN.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-> **Developer preview** · Run the scheduler, inspect a replay and try the trusted local host. The demo uses built-in Rust workers. Live model adapters and remote team rooms are planned.
+> **Developer preview** · Run the scheduler, inspect a replay and try the trusted local host. The demo uses built-in Rust workers. A [two-device pilot](ops/room/README.md) coordinates fixed replay checks over SSH. Live model adapters are planned.
 
 ## Quickstart
 
@@ -49,6 +49,12 @@ flowchart LR
 ```
 
 The diagram shows tasks. The team decides who can take them. One developer can bring several agents, one agent can contribute to several stages, and a plan can consist entirely of parallel implementation work.
+
+## Follow a real handoff
+
+Open the [room trace](docs/fixtures/room.jsonl) in the supervisor. One client fingerprints a [synthetic recording](docs/fixtures/room-source.jsonl), the other runs the supervisor tests, and the first compares their results. Inspect the final task to see both input digests. The files contain synthetic data from a two-device test.
+
+See the [local worker tests](docs/handoff.md) to reproduce disconnection, recovery and cancellation offline.
 
 ## Use the CLI
 

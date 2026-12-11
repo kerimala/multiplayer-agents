@@ -9,6 +9,8 @@ Use this board while the team builds the runtime. Keep one row per workstream. C
 | Server replay | @kerimala · `feat/ssh-replay` | Verified | [Read-only SSH handoff](ops/replay/README.md). A Linux run produced 17 events. All nine supervisor tests at `c0e8134` passed against that recording. Live task submission remains separate. |
 | Integration | @Joelmd-fontys · `feat/supervisor` | [#2](https://github.com/kerimala/multiplayer-agents/issues/2) · [PR #1](https://github.com/kerimala/multiplayer-agents/pull/1) | Replay a fresh Rust demo in CI. Verify expiry, stale rejection, both checks and packaging. Reject a truncated run. |
 | Preview packages | @Joelmd-fontys · `feat/preview-packages` | Candidate | [Native CLI and standalone supervisor](docs/preview.md). Verify the extracted demo, checksums and dependency notices before publication. |
+| Bounded local workers | @kerimala · `feat/live-room` | [#3](https://github.com/kerimala/multiplayer-agents/issues/3) | [Recovery and stop tests](docs/handoff.md) exercise the compiled host and the supervisor. |
+| Live integration | Team · `feat/live-room` | Pilot | [Room guide](ops/room/README.md). Use enrolled identities to compare the exact recording. |
 
 ## Supervisor client handoff
 

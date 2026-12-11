@@ -1,0 +1,8 @@
+{"v":1,"seq":1,"event":"started","agents":[{"id":"runtime","developer":"dev-a","capabilities":["capture","compare"]},{"id":"supervisor","developer":"dev-b","capabilities":["replay"]}],"tasks":[{"id":"fingerprint","requires":"capture","needs":[]},{"id":"check-replay","requires":"replay","needs":["fingerprint"]},{"id":"compare","requires":"compare","needs":["fingerprint","check-replay"]}],"lease_ms":86400000}
+{"v":1,"seq":2,"event":"assigned","task":"fingerprint","agent":"runtime","attempt":1,"inputs":{}}
+{"v":1,"seq":3,"event":"completed","task":"fingerprint","agent":"runtime","attempt":1,"result":"ec9a5373a3ab1d8237ab9ac53751c68aa802f89bf07bb36d3625917ceb43f683"}
+{"v":1,"seq":4,"event":"assigned","task":"check-replay","agent":"supervisor","attempt":1,"inputs":{"fingerprint":"ec9a5373a3ab1d8237ab9ac53751c68aa802f89bf07bb36d3625917ceb43f683"}}
+{"v":1,"seq":5,"event":"completed","task":"check-replay","agent":"supervisor","attempt":1,"result":"ec9a5373a3ab1d8237ab9ac53751c68aa802f89bf07bb36d3625917ceb43f683"}
+{"v":1,"seq":6,"event":"assigned","task":"compare","agent":"runtime","attempt":1,"inputs":{"check-replay":"ec9a5373a3ab1d8237ab9ac53751c68aa802f89bf07bb36d3625917ceb43f683","fingerprint":"ec9a5373a3ab1d8237ab9ac53751c68aa802f89bf07bb36d3625917ceb43f683"}}
+{"v":1,"seq":7,"event":"completed","task":"compare","agent":"runtime","attempt":1,"result":"ec9a5373a3ab1d8237ab9ac53751c68aa802f89bf07bb36d3625917ceb43f683"}
+{"v":1,"seq":8,"event":"finished","outcome":"success"}

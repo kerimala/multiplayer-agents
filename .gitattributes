@@ -1,0 +1,4 @@
+# Room digests cover exact recording bytes, including newlines.
+*.jsonl text eol=lf
+*.command text eol=lf
+*.cmd text eol=crlf

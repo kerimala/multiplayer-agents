@@ -33,6 +33,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Verify the worker handoff recordings with the supervisor
+        run: node --test clients/room/handoff.test.mjs
       - name: Replay a fresh Rust run and reject a truncated copy
         shell: bash
         run: |

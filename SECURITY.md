@@ -10,4 +10,4 @@ Development takes place on `main`. There are no supported stable releases. Use d
 
 The local process trusts its operator. Agent names, developer labels and attempt numbers are scheduling metadata, never credentials. The host must authenticate workers, isolate execution and validate artifacts before accepting results. A passed scheduling check is insufficient to grant file, shell, network or provider access.
 
-Do not expose a process's standard input to peers, pipe model output into it or place tokens in a plan or recording. A remote deployment requires additional controls described in the [roadmap](PLAN.md).
+Do not expose a process's standard input to peers, pipe model output into it or place tokens in a plan or recording. The optional [SSH room](ops/room/README.md) accepts only a restricted set of replay operations. Trust its operator and client checkout. It processes synthetic data and has no model or code-editing permissions. General remote work requires additional controls described in the [roadmap](PLAN.md).
