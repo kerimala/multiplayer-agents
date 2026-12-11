@@ -1,4 +1,5 @@
 """Run both shipped clients against a fresh Unix broker without network access."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -48,7 +49,14 @@ def transport(args):
         return Path("source.jsonl").read_bytes()
     if account == "mpjoin":
         if command == "inbox":
-            return request(actor, sys.stdin.readline().rstrip("\n"), "inbox.sock")
+            line = sys.stdin.readline().rstrip("\n")
+            response = request(actor, line, "inbox.sock")
+            if os.environ.get("TEST_WORKER") and json.loads(line)["op"] == "reply":
+                with Path("submissions").open("a") as calls:
+                    print(json.loads(line)["id"], file=calls)
+                if json.loads(line)["id"] == "proposal":
+                    raise SystemExit(255)  # Lost after commit. Restart before reconciliation.
+            return response
         return request(actor, command)
     raise ValueError("unexpected test request")
 
@@ -127,6 +135,88 @@ def check_inbox(folder):
         if answered["reply"] != "Verified" or queued["owner"] is not None or queued["id"] != "demo":
             raise RuntimeError("an incoming idea disrupted the handoff")
         print("PASS · Addressed request, claim and reply with a new idea queued during the task.")
+    if "--worker" in sys.argv:
+        check_worker(folder, exchange)
+
+
+def check_worker(folder, exchange):
+    # Stage only known source files. Never read or copy the checkout's enrollment.
+    client = folder / "clients/room"
+    worker = client / "worker"
+    worker.mkdir(parents=True)
+    for name in ("worker.mjs", "connection.mjs", "ssh.mjs", "proof.mjs"):
+        shutil.copyfile(ROOT / "clients/room" / name, client / name)
+    for name in ("adapter.mjs", "journal.mjs", "listen.mjs", "validate.mjs", "check.mjs"):
+        shutil.copyfile(ROOT / "clients/room/worker" / name, worker / name)
+    (worker / "node_modules").symlink_to(ROOT / "clients/room/worker/node_modules", target_is_directory=True)
+    (client.parent / "supervisor").mkdir()
+    shutil.copyfile(ROOT / "clients/supervisor/replay.js", client.parent / "supervisor/replay.js")
+    (folder / "docs/fixtures").mkdir(parents=True)
+    for name in ("room.jsonl", "room-source.jsonl"):
+        shutil.copyfile(FIXTURES / name, folder / "docs/fixtures" / name)
+    (folder / ".ssh").mkdir()
+    (folder / ".ssh/test.pub").write_text("ssh-ed25519 dGVzdA==\n")
+    (client / "room.invite").write_text(json.dumps({
+        "host": "local.invalid", "server": "AAAAC3NzaC1lZDI1NTE5AAAAI" + "A" * 43,
+        "device": hashlib.sha256(b"test").hexdigest(),
+    }))
+    # Substitute only generation. The real listener, verification, SSH shim,
+    # journal and broker run in separate processes. Block until the idea arrives.
+    (worker / "propose.py").write_text(r'''
+import json, os, sys, time
+from pathlib import Path
+assert "TEST_WORKER" not in os.environ and os.environ["HF_HUB_OFFLINE"] == "1"
+root = Path(sys.argv[1])
+source = json.load(sys.stdin)["source"]
+(root / "started").touch(exist_ok=False)
+while not (root / "continue").exists():
+    time.sleep(0.02)
+print(json.dumps(source + "\nexport const isDigest = s => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);\n"))
+''')
+    env = {"PATH": str(folder), "HOME": str(folder), "TMPDIR": str(folder),
+           "TEST_ACTOR": "supervisor", "TEST_PYTHON": sys.executable, "TEST_WORKER": "1",
+           "TEST_DRIVER": str(Path(__file__).resolve())}
+    cli = [shutil.which("node"), client / "worker.mjs"]
+    start = [*cli, "start", "runtime", "--ideas", "--jobs", "2", "--minutes", "2",
+             "--file", "clients/room/worker/validate.mjs", "--cases", ROOT / "examples/worker-cases.json",
+             "--python", sys.executable, "--model", folder]
+    exchange("runtime", "send", "proposal", "supervisor", text="mp:propose Add the digest helper")
+    with subprocess.Popen(start, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          text=True) as listener:
+        try:
+            deadline = time.monotonic() + 15
+            while not (folder / "started").exists():
+                if listener.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError("local proposal did not start")
+                time.sleep(0.02)
+            exchange("runtime", "idea", "second", text="mp:check")
+            active, pending = exchange("runtime", "list")["items"][-2:]
+            if active["owner"] != "supervisor" or active["reply"] or pending["owner"]:
+                raise RuntimeError("unexpected ownership during proposal")
+            (folder / "continue").touch()
+            # The shim drops the first acknowledgement. Crash with a durable outbox.
+            for line in listener.stdout:
+                if json.loads(line)["event"] == "reconnecting":
+                    break
+            else:
+                raise RuntimeError("no lost receipt")
+        finally:
+            (folder / "continue").touch()
+            listener.kill()
+
+    def control(*args):
+        return subprocess.check_output([*cli, *args], env=env, cwd=folder, text=True, timeout=20)
+
+    control("run")
+    state = json.loads(control("status"))
+    first, second = exchange("runtime", "list")["items"][-2:]
+    proposal = Path(control("export", "proposal").strip()).read_bytes()
+    if (state["spent"] != 2 or state["listening"] or not first["reply"].endswith(hashlib.sha256(proposal).hexdigest())
+            or not second["reply"].endswith(hashlib.sha256((FIXTURES / "room.jsonl").read_bytes()).hexdigest())
+            or (folder / "submissions").read_text().splitlines() != ["proposal", "second"]):
+        raise RuntimeError("recovery duplicated work or lost a result")
+    control("revoke")
+    print("PASS · Worker recovered a lost reply after restart and handled the mid-task idea exactly once.")
 
 
 def main(drops):
