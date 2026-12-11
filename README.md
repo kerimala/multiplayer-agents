@@ -12,7 +12,7 @@ No install, account or API key. Select **Replay** to watch five workers build a 
 
 In a [shared room](ops/room/README.md), send a request to one teammate or [drop an idea into the queue](ops/room/inbox.md) for anyone to claim. You can keep working while a teammate picks it up and sends back a result.
 
-[Start a local worker](ops/room/worker.md) to handle checks automatically. On Apple silicon, you can also allow a local model to propose a change to one file and test it against examples you choose.
+[Start a local worker](ops/room/worker.md) to handle checks automatically. On Apple silicon, you can also allow a local model to propose a change to one file and test it against examples you choose. An optional [Codex CLI session](ops/room/worker.md#start-a-fresh-codex-cli-session-for-each-proposal) uses the same on-device model.
 
 **Developer preview.** The browser plays recorded runs. The local demo uses built-in workers. Team handoffs require enrolled devices. Code proposals stay on the receiving device for review.
 
