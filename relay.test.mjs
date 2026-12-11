@@ -36,6 +36,7 @@ async function setup(t, adminKey = '') {
   const api = (path, ...args) => call(root + path, ...args);
   const enter = (name, invite = inviteToken) => api('/join', null, { name, inviteToken: invite });
   return { dir, call, api, enter, root, base, roomId, ownerToken, inviteToken, joinUrl,
+    nextRequest: () => once(server, 'request'),
     async restart() { await stop(); await start(); } };
 }
 
@@ -90,6 +91,17 @@ test('one claim wins, a reply wakes waiters, and a lost receipt can be reread af
   assert.equal((await api(reply, winner, { text: 'changed' })).status, 409);
   assert.deepEqual((await api('/messages', amy, task)).data, done);
   assert.deepEqual((await api('/messages?after=3&wait=0.01', ben)).data, { messages: [], cursor: 3 });
+});
+
+test('a long poll skips updates at or below its cursor', async t => {
+  const { api, enter, ownerToken, nextRequest } = await setup(t);
+  const peer = (await enter('ben')).data.token;
+  const started = nextRequest();
+  const waiting = api('/messages?after=1&wait=30', peer);
+  await started;
+  await api('/messages', ownerToken, { text: 'first' });
+  const second = await api('/messages', ownerToken, { text: 'second' });
+  assert.deepEqual((await waiting).data, { cursor: 2, messages: [second.data] });
 });
 
 test('tokens set authorship and presence, and revocation also ends outstanding reads', async t => {
