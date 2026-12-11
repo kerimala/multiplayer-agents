@@ -132,7 +132,7 @@ def build(binary, dest):
         for path, data in [(artifact, candidate.read_bytes()), (dest / "Supervisor.html", html)]:
             path.write_bytes(data)
             checksum = hashlib.sha256(data).hexdigest() + "  " + path.name + "\n"
-            path.with_name(path.name + ".sha256").write_text(checksum, encoding="ascii")
+            path.with_name(path.name + ".sha256").write_bytes(checksum.encode("ascii"))
             print(checksum, end="")
 
 
