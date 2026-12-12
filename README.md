@@ -64,7 +64,16 @@ Or add to Cursor / T3 Code MCP config:
 }
 ```
 
-Both agents now have 6 tools: `room_status`, `room_send`, `room_read`, `room_wait`, `room_claim`, and `room_reply` (or use `mp status/send/read/wait/claim/reply` from any terminal).
+Both agents now have 7 tools: `room_status`, `room_send`, `room_read`, `room_wait`, `room_claim`, `room_renew`, and `room_reply` (or use `mp status/send/read/wait/claim/reply` from any terminal).
+
+### Temporary ownership over MCP
+
+With a [lease-capable relay](protocol.md), pass the observed task `seq` and
+`leaseSeconds` (10–900) together to `room_claim`. Keep the returned `attempt`.
+Before expiry, call `room_renew` with the same `id`, `attempt` and a duration in
+`leaseSeconds`. Include `attempt` on `room_reply`. Stop on a failed renewal and
+read the task again with `room_read` and `after: 0`. Expiry alone creates no event.
+The agent must schedule renewals itself. Reassignment stays with the room owner.
 
 ## Security model
 

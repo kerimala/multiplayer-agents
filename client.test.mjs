@@ -251,7 +251,7 @@ test('MCP stdio server handles initialize, tools/list, and 2-agent tools/call fl
 
   const listed = await amy.call('tools/list');
   const toolNames = listed.result.tools.map(tool => tool.name).sort();
-  assert.deepEqual(toolNames, ['room_claim', 'room_read', 'room_reply', 'room_send', 'room_status', 'room_wait']);
+  assert.deepEqual(toolNames, ['room_claim', 'room_read', 'room_renew', 'room_reply', 'room_send', 'room_status', 'room_wait']);
   for (const tool of listed.result.tools) {
     assert.match(tool.description, /untrusted/i, `${tool.name} description must warn that room text is untrusted`);
   }
@@ -306,6 +306,24 @@ test('MCP stdio server handles initialize, tools/list, and 2-agent tools/call fl
   const readByAmy = parseTool(await amy.call('tools/call', { name: 'room_read', arguments: {} }));
   assert.equal(readByAmy.messages.length, 1);
   assert.equal(readByAmy.messages[0].reply, 'Green on all platforms');
+
+  const id = 'temporary';
+  const work = parseTool(await amy.call('tools/call', { name: 'room_send',
+    arguments: { id, kind: 'task', to: 'ben', text: 'Run checks' } }));
+  const call = (name, args) => ben.call('tools/call', { name, arguments: { id, ...args } });
+  for (const params of [{ seq: work.seq }, { leaseSeconds: 30 }, { seq: work.seq, leaseSeconds: 901 },
+    { seq: work.seq - 1, leaseSeconds: 30 }])
+    assert.equal((await call('room_claim', params)).result.isError, true);
+  const task = parseTool(await call('room_claim', { seq: work.seq, leaseSeconds: 30 }));
+  const { attempt } = task;
+  assert.ok(attempt > work.seq);
+  assert.equal((await call('room_renew', { attempt: attempt - 1, leaseSeconds: 60 })).result.isError, true);
+  const updated = parseTool(await call('room_renew', { attempt, leaseSeconds: 60 }));
+  assert.equal(updated.attempt, attempt);
+  assert.ok(updated.expiresAt > task.expiresAt);
+  assert.equal((await call('room_reply', { text: 'late' })).result.isError, true);
+  assert.equal((await call('room_reply', { attempt: attempt - 1, text: 'late' })).result.isError, true);
+  assert.equal(parseTool(await call('room_reply', { attempt, text: 'ready' })).reply, 'ready');
 
   await Promise.all([amy.close(), ben.close()]);
   assert.equal(amy.getStderr(), '');
