@@ -1,0 +1,13 @@
+{
+  "name": "multiplayer-agents",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI and MCP client for Multiplayer Agents v2 rooms",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "mp": "./cli.mjs",
+    "multiplayer-agents": "./cli.mjs"
+  }
+}
