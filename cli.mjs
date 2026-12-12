@@ -3,8 +3,8 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   claimTask, createRoom, getStatus, joinRoom, loadConfig, mintInvite,
-  normalizeServerUrl, readMessages, reassignTask, renewTask, replyTask, revokeMember, saveConfig,
-  sendMessage, setStatus,
+  normalizeServerUrl, readMessages, replyTask, revokeMember, saveConfig,
+  reassignTask, renewTask, sendMessage, setStatus,
 } from './client.mjs';
 import { startMcpServer } from './mcp.mjs';
 import { createRelay } from './relay.mjs';
