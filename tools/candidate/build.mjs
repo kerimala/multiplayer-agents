@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from '../entry.mjs';
 import assert from 'node:assert/strict';
 
 const expected = ['LICENSE', 'README.md', 'cli.mjs', 'client.mjs', 'mcp.mjs', 'package.json',
@@ -54,4 +54,4 @@ function build() {
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) build();
+if (isEntry(import.meta.url)) build();
