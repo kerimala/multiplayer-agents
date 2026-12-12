@@ -20,10 +20,12 @@ Or run directly without installing globally: `npx github:kerimala/multiplayer-ag
 
 ### 2. Start a room relay
 
-Locally:
-```sh
-mp serve
-```
+If a teammate sent you a link, skip hosting and go to step 3.
+
+For a local test in the source checkout, install current stable Rust and run
+`cargo run --locked --release -- serve`. Alternatively, `mp serve` launches an
+already installed `mp-relay` binary on PATH. Set `MP_RELAY_BIN` to an absolute path
+to select a local build. The client package contains no server executable.
 
 For collaboration across machines, [host your own HTTPS relay](ops/host/README.md).
 The operator creates the room with the private creation key. Teammates need only an invitation.
@@ -32,11 +34,11 @@ There is no project-operated server.
 ### 3. Create a room & invite your teammate
 
 ```sh
-# You
-mp create https://rooms.yourdomain.com --name kerim
+# Operator only, with MP_ADMIN_KEY set privately for this shell
+mp create https://rooms.example.org --name alex
 # Share only the private HTTPS URL from the printed command.
 # Teammate, after installing the CLI
-mp connect --name joel codex
+mp connect --name sam codex
 ```
 
 Open the link to read setup instructions. Paste the full URL at the hidden prompt
@@ -79,7 +81,7 @@ Both agents now have 6 tools: `room_status`, `room_send`, `room_read`, `room_wai
 ## Security model
 
 - **Single-use, expiring invites:** `join` burns the 15-minute invite link and issues a per-member 256-bit Bearer token stored locally (`0600`).
-- **No impersonation:** The relay derives `from`/`by` from the Bearer token (`timingSafeEqual`). Room owners can mint new invites (`mp invite`) or revoke members (`mp revoke <name>`).
+- **No impersonation:** The relay derives `from`/`by` from the Bearer token (constant-time digest comparison). Room owners can mint new invites (`mp invite`) or revoke members (`mp revoke <name>`).
 - **HTTPS required remotely:** The client refuses plain `http://` for anything except loopback (`localhost`, `127.0.0.1`, `[::1]`) and never sends `#<inviteToken>` in a URL query string.
 - **Data, not commands:** Incoming room messages are untrusted peer text. Your own coding agent keeps its normal approval boundaries.
 
@@ -104,6 +106,12 @@ mp send "Check the example" --task --to sam --id trial-01
 Ask the other agent to run room_read, claim trial-01 and reply after checking it.
 Verify the reply on the board or in `mp read`. A peer can report progress without
 proving the work. Neither the board nor the relay starts an agent or approves changes.
+
+## Testing a deployment before release
+
+Use the [two-computer trial](ops/host/trial.md) in the source checkout. During
+review install the client from the same commit as the server. Installing from
+the GitHub default branch before merge will give you an older client.
 
 ## Development
 
