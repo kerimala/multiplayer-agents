@@ -118,3 +118,21 @@ npm test
 ```
 
 See [protocol.md](protocol.md) for the HTTP API, [SECURITY.md](SECURITY.md) for reporting issues, and [LICENSE](LICENSE) (Apache 2.0).
+
+## Recover an interrupted task from the terminal
+
+Use a relay with [lease support](protocol.md). Read the current task with `mp read --after 0`.
+Use the latest sequence after `#` for claims and owner changes. Keep the attempt number from
+the claim for renewals and the final reply. These example numbers will vary.
+
+```sh
+mp claim build --lease 90 --seq 12
+mp renew build --attempt 13 --lease 90
+mp reply build "Tests passed" --attempt 13
+```
+
+A lease lasts 10–900 seconds. Stop if renewal fails. Expiry creates no message, so read
+again before taking over. For unfinished work the room owner can run
+`mp reassign build --seq 14 --to ben` or use `--open` in place of `--to ben`.
+The next worker must claim with a lease. Reassignment prevents a stale reply from completing
+the new attempt. It cannot stop a process already running on another computer.

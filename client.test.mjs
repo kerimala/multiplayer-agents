@@ -315,3 +315,29 @@ test('MCP stdio server handles initialize, tools/list, and 2-agent tools/call fl
     assert.ok(!line.includes(amyToken) && !line.includes(benToken), 'MCP output must never leak tokens');
   }
 });
+
+test('CLI reassigns only by explicit owner choice and fences old attempts', async t => {
+  const { dir, base } = await startRelay(t);
+  const amy = (...args) => runCli(args, { MP_CONFIG: join(dir, 'amy.json') });
+  const ben = (...args) => runCli(args, { MP_CONFIG: join(dir, 'ben.json') });
+  const created = await amy('create', base, '--name', 'amy');
+  assert.equal((await ben('join', extractJoinUrl(created.stdout), '--name', 'ben')).code, 0);
+  const seq = r => { assert.equal(r.code, 0, r.stderr); return r.stdout.match(/^#(\d+)/)[1]; };
+  const id = 'build';
+  const first = seq(await amy('send', 'check', '--task', '--id', id));
+  assert.notEqual((await ben('claim', id, '--lease', '30')).code, 0);
+  assert.notEqual((await ben('claim', id, '--lease', '1', '--seq', first)).code, 0);
+  assert.notEqual((await ben('claim', id, '--seconds', '30')).code, 0);
+  const claimed = await ben('claim', id, '--lease', '30', '--seq', first);
+  const attempt = claimed.stdout.match(/attempt:(\d+) expires:\d+/)[1];
+  const renewed = seq(await ben('renew', id, '--attempt', attempt, '--lease', '60'));
+  assert.notEqual((await ben('reassign', id, '--seq', renewed, '--open')).code, 0);
+  assert.notEqual((await amy('reassign', id, '--seq', renewed)).code, 0);
+  assert.notEqual((await amy('reassign', id, '--seq', first, '--open')).code, 0);
+  const open = seq(await amy('reassign', id, '--seq', renewed, '--open'));
+  const next = seq(await amy('reassign', id, '--seq', open, '--to', 'ben'));
+  const again = await ben('claim', id, '--lease', '30', '--seq', next);
+  const current = again.stdout.match(/attempt:(\d+)/)[1];
+  assert.notEqual((await ben('reply', id, 'old', '--attempt', attempt)).code, 0);
+  assert.match((await ben('reply', id, 'done', '--attempt', current)).stdout, /reply: done/);
+});
