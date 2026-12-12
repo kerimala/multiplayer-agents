@@ -36,8 +36,12 @@ test('watch leaves the cursor alone and removes its file after revocation', { ti
   const html = readFileSync(path, 'utf8');
   assert.match(html, /Review the search results/);
   assert.ok(!html.includes(peer.token) && !html.includes(ownerToken));
+  const open = join(path, '..', 'open.html');
+  const replies = join(path, '..', 'replies.html');
+  assert.match(readFileSync(open, 'utf8'), /Review the search results/);
+  assert.match(readFileSync(replies, 'utf8'), /No replies yet/);
   await revokeMember(owner, 'ben');
   assert.equal((await exit)[0], 0);
   assert.equal(loadConfig(file).cursor, 0);
-  assert.equal(existsSync(path), false);
+  for (const file of [path, open, replies]) assert.equal(existsSync(file), false);
 });
