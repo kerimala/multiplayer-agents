@@ -58,3 +58,39 @@ reviewed revision's up command with its compatible data. Restarting cannot undo 
 
 References: [Caddy HTTPS](https://caddyserver.com/docs/automatic-https) and
 [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/).
+
+## Back up before an upgrade
+
+Use a private directory outside the checkout. The operator must prevent concurrent starts
+and keep the server stopped during backup or restore. The helper uses the current built
+image. Check the target has the same reviewed revision and the same Compose project.
+
+```sh
+snapshot="$HOME/rooms-$(date -u +%Y%m%dT%H%M%SZ).snapshot"
+sh ops/host/host stop
+sh ops/host/host backup "$snapshot"
+sh ops/host/host verify "$snapshot"
+sh ops/host/host up
+```
+
+Record the source commit separately. Protect the snapshot like credentials. It contains
+room text and hashed membership secrets. Keep encrypted copies off the server, with an
+explicit retention and deletion schedule. Protect the host settings and Caddy certificate
+state separately. No scheduled upload or export is enabled. Verification checks file names,
+room shape, count and a SHA-256 digest. It cannot authenticate the backup's origin.
+
+## Restore rehearsal
+
+1. Use a fresh, isolated machine with an empty volume, the same source revision and
+   Docker configuration. Keep ingress closed. Initialize host settings, build the image
+   with `docker compose -p mp-rooms --env-file "$HOME/.config/multiplayer-agents/host.env" build relay`.
+2. Run `sh ops/host/host verify "$snapshot"` followed by
+   `sh ops/host/host restore "$snapshot"`. Restore validates before writing and refuses
+   a running relay or nonempty target. If interrupted, retain the original snapshot and
+   start again with a fresh empty target. Never merge partial data into the live volume.
+3. Before opening ingress, account for deleted rooms, revocations and old invitations
+   that would reappear. Keep the instance isolated if the access history is uncertain.
+   Use the original private origin only after retiring the old writer. Start with
+   `sh ops/host/host up` and check HTTPS, membership and a synthetic task exchange.
+4. To abort the rehearsal, stop the isolated instance. The original host and volumes
+   remain intact. Record the last successful restore and repeat before major changes.

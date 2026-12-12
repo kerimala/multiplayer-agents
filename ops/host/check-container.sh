@@ -18,6 +18,20 @@ export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/ca.pem"
 curl --fail --retry 5 --retry-connrefused --cacert "$NODE_EXTRA_CA_CERTS" https://localhost/healthz
 test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(dc ps -q relay)")" = 0
 node ops/host/probe.mjs create
+snapshot=$RUNNER_TEMP/rooms.snapshot
+if sh ops/host/host backup "$snapshot"; then exit 1; fi
+dc stop relay
+sh ops/host/host backup "$snapshot"
+sh ops/host/host verify "$snapshot"
+if sh ops/host/host restore "$snapshot"; then exit 1; fi
+# Use a fresh, isolated data volume for a round trip before testing the original.
+volume=$(docker volume create)
+fresh() {
+  dc run --rm --no-deps -T -v "$volume:/data" relay node --input-type=module -e "$(cat ops/host/state.mjs)" "$1"
+}
+fresh restore < "$snapshot"
+fresh backup > "$snapshot.copy"
+cmp "$snapshot" "$snapshot.copy"
 dc up -d --force-recreate --wait relay
 node ops/host/probe.mjs verify
 sh ops/host/host stop

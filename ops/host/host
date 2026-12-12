@@ -24,10 +24,32 @@ case "$mode" in loopback|edge) ;; *) echo 'Invalid host mode' >&2; exit 2;; esac
 compose() {
   docker compose -p mp-rooms --env-file "$config" -f compose.yaml -f "ops/host/$mode.yaml" "$@"
 }
+state() {
+  compose run --rm --no-deps -T relay node --input-type=module -e "$(cat ops/host/state.mjs)" "$1"
+}
+offline() {
+  running=$(compose ps --status running -q relay)
+  [ -z "$running" ] || { echo 'Stop the relay before taking or restoring a snapshot' >&2; exit 1; }
+}
 case "${1:-}" in
+  backup|restore|verify)
+    case "${2:-}" in /*) ;; *) echo 'Supply an absolute private snapshot path' >&2; exit 2;; esac
+    case "$1" in
+      backup)
+        offline
+        (set -C; state backup > "$2")
+        state verify < "$2"
+        ;;
+      verify) state verify < "$2" ;;
+      restore)
+        offline
+        state verify < "$2"
+        state restore < "$2"
+        ;;
+    esac ;;
   up) compose up --build --detach --wait --wait-timeout 120 ;;
   check) compose config --quiet ;;
   status) compose ps ;;
   stop) compose stop ;;
-  *) echo 'Usage: sh ops/host/host init DOMAIN [loopback|edge] | check | up | status | stop' >&2; exit 2 ;;
+  *) echo 'Usage: sh ops/host/host init DOMAIN [loopback|edge] | check | up | status | stop | backup FILE | verify FILE | restore FILE' >&2; exit 2 ;;
 esac
