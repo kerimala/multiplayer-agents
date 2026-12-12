@@ -157,3 +157,57 @@ test('bounded input, inert message text and rolling retention without a full-roo
   assert.equal(page.messages.length, 500);
   assert.equal(page.messages[0].seq, 2);
 });
+
+test('open tasks survive chat retention and restart; backpressure only blocks new work', async t => {
+  const { api, ownerToken, restart } = await setup(t);
+  const post = (id, kind = 'task') => api('/messages', ownerToken, { id, kind, text: id });
+  for (let i = 0; i < 500; i++) assert.equal((await post('t' + i)).status, 201);
+  assert.equal((await post('overflow')).status, 409);
+  assert.equal((await post('chat', 'message')).status, 201);
+  await restart();
+  assert.equal((await api('/messages', ownerToken)).data.messages[0].id, 't0');
+  assert.equal((await post('t0')).status, 200);
+  await api('/tasks/t0/claim', ownerToken, {});
+  await api('/tasks/t0/reply', ownerToken, { text: 'finished' });
+  assert.equal((await post('overflow')).status, 201);
+});
+
+test('lease renewal, exact expiry, stale attempts and repeated final receipts', async t => {
+  const { api, ownerToken: key } = await setup(t);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const call = (op, body) => api('/tasks/build/' + op, key, body);
+  await api('/messages', key, { kind: 'task', id: 'build', text: 'Build' });
+  assert.equal((await call('claim', { leaseSeconds: 1 })).status, 400);
+  const { attempt } = (await call('claim', { leaseSeconds: 10, seq: 1 })).data;
+  now += 9000;
+  assert.equal((await call('renew', { attempt, leaseSeconds: 10 })).status, 200);
+  now += 1000;
+  assert.equal((await call('claim', { leaseSeconds: 10 })).status, 409);
+  now += 9000;
+  assert.equal((await call('reply', { attempt, text: 'late' })).status, 409);
+  assert.equal((await call('renew', { attempt, leaseSeconds: 10 })).status, 409);
+  assert.equal((await call('claim', { seq: 1, leaseSeconds: 10 })).status, 409);
+  const next = (await call('claim', { leaseSeconds: 10 })).data;
+  assert.notEqual(next.attempt, attempt);
+  assert.equal((await call('reply', { attempt, text: 'late' })).status, 409);
+  const answer = { attempt: next.attempt, text: 'done' };
+  assert.equal((await call('reply', answer)).status, 200);
+  now += 20000;
+  assert.equal((await call('reply', answer)).status, 200);
+  assert.equal((await call('claim', { leaseSeconds: 20 })).status, 409);
+});
+
+test('only the room owner can recover a stranded task at its current sequence', async t => {
+  const { api, ownerToken, enter } = await setup(t);
+  const peer = (await enter('peer')).data.token;
+  await api('/messages', ownerToken, { kind: 'task', id: 't', text: 'test', to: 'peer' });
+  const { seq } = (await api('/tasks/t/claim', peer, {})).data;
+  const move = (actor, version) => api('/tasks/t/reassign', actor, { seq: version, to: 'amy' });
+  assert.equal((await move(peer, seq)).status, 403);
+  assert.equal((await move(ownerToken, seq - 1)).status, 409);
+  assert.equal((await move(ownerToken, seq)).status, 200);
+  assert.equal((await api('/tasks/t/reply', peer, { text: 'old' })).status, 403);
+  assert.equal((await api('/tasks/t/claim', ownerToken, {})).status, 400);
+  assert.equal((await api('/tasks/t/claim', ownerToken, { leaseSeconds: 60 })).status, 200);
+});
