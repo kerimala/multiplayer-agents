@@ -57,3 +57,13 @@ test('preview returns a clean tree or reports a conflict without checking it out
   assert.equal(git('rev-parse', 'HEAD'), conflict);
   assert.equal(readFileSync(join(repo, 'a.js'), 'utf8'), 'uncommitted');
 });
+
+test('invoking through a symlinked checkout runs the CLI and prints a real manifest', async t => {
+  const { symlinkSync, realpathSync } = await import('node:fs');
+  const { repo, base } = fixture(t);
+  const link = join(repo, 'tools-link');
+  symlinkSync(realpathSync(new URL('../', import.meta.url)), link, 'junction');
+  const text = execFileSync(process.execPath, [join(link, 'workspace', 'git.mjs'), 'manifest', base, 'a.js'],
+    { cwd: repo, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(text), manifest(repo, base, ['a.js']));
+});

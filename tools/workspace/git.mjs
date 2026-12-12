@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { realpathSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from '../entry.mjs';
 
 const sha = value => createHash('sha256').update(value).digest('hex');
 const oid = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
@@ -67,7 +67,7 @@ export function preview(repo, base, left, right) {
   return { state: 'needs-review', overlap, conflicts: parts.slice(0, blank < 0 ? parts.length : blank) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   const [mode, base, ...args] = process.argv.slice(2);
   try {
     const repo = process.cwd();

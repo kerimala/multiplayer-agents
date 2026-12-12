@@ -22,3 +22,8 @@ have independent access to the project and the same Git objects. This helper nev
 
 The common ancestor must match the pinned base. If the branches moved, review the new
 base and regenerate the manifest. A clean textual merge can still be logically incorrect.
+
+**Trust the checkout first.** A preview can invoke custom merge drivers configured
+in that repository. Inspect the local Git configuration and attributes before using it.
+The candidate can contain a driver's automatic resolution even when the shared path
+would normally conflict. Inspect that content manually before accepting the result.
