@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from '../entry.mjs';
 
 const repo = 'kerimala/multiplayer-agents';
 // These are the protected check names, even though the current workflow runs Node tests.
@@ -56,7 +56,7 @@ export function inspect(pr, { number, head, reviewer }) {
   return { repo, number, head, reviewer, ready: !reasons.length, reasons };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   try {
     const [id, head, reviewer] = process.argv.slice(2);
     const number = Number(id);
