@@ -21,14 +21,9 @@ Locally:
 mp serve
 ```
 
-Or on a VPS with Docker (put Caddy, Nginx, or a Cloudflare Tunnel in front for HTTPS, and set `BASE_URL=https://rooms.yourdomain.com` + `MP_ADMIN_KEY=...`):
-```sh
-docker build -t multiplayer-agents .
-docker run -d -p 127.0.0.1:8787:8787 -v rooms:/data \
-  -e BASE_URL=https://rooms.yourdomain.com \
-  -e MP_ADMIN_KEY=your-secret \
-  multiplayer-agents
-```
+For collaboration across machines, [host your own HTTPS relay](ops/host/README.md).
+The operator creates the room with the private creation key. Teammates need only an invitation.
+There is no project-operated server.
 
 ### 3. Create a room & invite your teammate
 

@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")/../.."
+config=${MP_HOST_CONFIG:-"$HOME/.config/multiplayer-agents/host.env"}
+case "$config" in /*) ;; *) echo 'Use an absolute MP_HOST_CONFIG path' >&2; exit 2;; esac
+# Keep unrelated shell credentials and Compose projects out of this deployment.
+unset MP_ADMIN_KEY MP_DOMAIN COMPOSE_PROJECT_NAME COMPOSE_FILE
+if [ "${1:-}" = init ]; then
+  domain=${2:-}
+  mode=${3:-loopback}
+  case "$mode" in loopback|edge) ;; *) echo 'Choose loopback or edge' >&2; exit 2;; esac
+  case "$domain" in ''|*[!a-z0-9.-]*|.*|*.|*..*|-*|*-) echo 'Use a lowercase DNS name without a scheme, port or path' >&2; exit 2;; esac
+  [ ! -e "$config" ] || { echo 'Host settings already exist. Use up to keep the current key.' >&2; exit 1; }
+  key=$(openssl rand -hex 32)
+  mkdir -p "$(dirname "$config")"
+  (set -C; printf 'MP_DOMAIN=%s\nMP_ADMIN_KEY=%s\nMP_MODE=%s\n' "$domain" "$key" "$mode" > "$config")
+  echo "Saved private settings in $config. Run sh ops/host/host up next."
+  exit
+fi
+test -r "$config" || { echo 'Run sh ops/host/host init rooms.example.org [loopback|edge] first' >&2; exit 2; }
+mode=$(sed -n 's/^MP_MODE=//p' "$config")
+case "$mode" in loopback|edge) ;; *) echo 'Invalid host mode' >&2; exit 2;; esac
+compose() {
+  docker compose -p mp-rooms --env-file "$config" -f compose.yaml -f "ops/host/$mode.yaml" "$@"
+}
+case "${1:-}" in
+  up) compose up --build --detach --wait --wait-timeout 120 ;;
+  check) compose config --quiet ;;
+  status) compose ps ;;
+  stop) compose stop ;;
+  *) echo 'Usage: sh ops/host/host init DOMAIN [loopback|edge] | check | up | status | stop' >&2; exit 2 ;;
+esac

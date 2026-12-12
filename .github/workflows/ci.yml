@@ -54,3 +54,18 @@ jobs:
           path: dist/${{ github.sha }}/
           if-no-files-found: error
           retention-days: 7
+
+  self-host:
+    name: Self-hosted HTTPS and persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Exercise both deployment modes in an isolated runner
+        run: sh ops/host/check-container.sh
