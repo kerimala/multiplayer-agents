@@ -22,7 +22,7 @@ async function setup(t) {
     jobs: [{ id: 'review', text: 'request', prompt: 'locally chosen' }] };
   await sendMessage(owner, { kind: 'task', id: 'human', to: 'ben', text: 'Please approve' });
   await sendMessage(owner, { kind: 'task', id: 'review', to: 'ben', text: 'request' });
-  return { cfg, grant, folder, signal: new AbortController().signal };
+  return { owner, cfg, grant, folder, signal: new AbortController().signal };
 }
 
 test('approved job starts once, does not transmit model output or claim approvals', async t => {
@@ -75,4 +75,24 @@ echo "private answer"
     assert.match((await run('--check')).stdout, /validated/);
     assert.ok((await readMessages(cfg)).messages.every(m => !m.owner));
     assert.match((await run('--run')).stdout, /delivered: 1/);
+  });
+
+test('revocation interrupts a pending review on renewal and restart cannot rerun the turn',
+  { timeout: 20000 }, async t => {
+    const { revokeMember } = await import('../../client.mjs');
+    const options = await setup(t);
+    const { owner, cfg } = options;
+    let interrupted = false;
+    await assert.rejects(listen({ ...options, execute: async (_, signal) => {
+      await revokeMember(owner, cfg.name);
+      await new Promise(resolve => {
+        if (signal.aborted) resolve();
+        else signal.addEventListener('abort', resolve, { once: true });
+      });
+      interrupted = true;
+      return 'late result';
+    } }), /abort/i);
+    assert.equal(interrupted, true);
+    assert.equal((await readMessages(owner)).messages.find(m => m.id === 'review').reply, null);
+    assert.equal(await listen({ ...options, execute: () => assert.fail() }), 0);
   });

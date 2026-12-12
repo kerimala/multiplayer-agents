@@ -68,7 +68,11 @@ export async function listen({ cfg, grant, folder, execute, signal, current = ()
         if (!cancel.signal.aborted) await setStatus(cfg, 'Reviewing ' + job.id);
       }
     };
-    const pulse = heartbeat().catch(stop);
+    let renewalFailed = false;
+    const pulse = heartbeat().catch(error => {
+      if (!cancel.signal.aborted || error.name !== 'AbortError') renewalFailed = true;
+      stop();
+    });
     let result;
     try {
       result = await execute(job.prompt, cancel.signal);
@@ -83,6 +87,7 @@ export async function listen({ cfg, grant, folder, execute, signal, current = ()
       await pulse;
     }
     if (!active()) break;
+    if (renewalFailed) throw new Error('Review delivery paused after failed renewal');
     const text = 'Local review available. Human decision pending. SHA256 ' + hash(result);
     await replyTask(cfg, job.id, text, task.attempt);
     handled++;
