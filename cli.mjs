@@ -9,7 +9,7 @@ import {
   normalizeServerUrl, readMessages, replyTask, revokeMember, saveConfig,
   reassignTask, renewTask, sendMessage, setStatus,
 } from './client.mjs';
-import { startMcpServer } from './mcp.mjs';
+import { startMcpServer, VERSION } from './mcp.mjs';
 
 const VALUE_FLAGS = new Set(['name', 'to', 'id', 'after', 'seconds', 'seq', 'attempt', 'lease']);
 const BOOL_FLAGS = new Set(['task', 'help', 'open']);
@@ -102,6 +102,7 @@ function setupAgent(agent) {
 
 async function run(argv) {
   const [cmd, ...rest] = argv;
+  if (cmd === '--version') { console.log(VERSION); return 0; }
   if (!cmd || cmd === '-h' || cmd === '--help') { console.log(USAGE); return cmd ? 0 : 1; }
   const { pos, flags } = parseArgs(rest);
   if (flags.help) { console.log(USAGE); return 0; }

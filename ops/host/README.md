@@ -4,6 +4,16 @@ Every group runs its own server. There is no central account, default public rel
 or need to give participants SSH access. The host can read room data. Choose a trusted
 operator and keep source files, private reviews and credentials off the relay.
 
+## From a candidate download
+
+Obtain the operator archive from the same reviewed build as the client package.
+Verify the artifact origin and commit separately. In a clean private folder run
+`sha256sum -c mp-host-*.tar.gz.sha256`, extract with `tar -xzf mp-host-*.tar.gz`
+and enter `cd mp-host`. The following commands work from that folder or the
+same source checkout. Docker builds the Rust server on the VPS. Internet access
+is required for the initial image and crate downloads. The operator needs no
+local Rust toolchain or Node installation for this build.
+
 ## First boot
 
 Use a Linux VPS with Docker Engine, a current Compose v2 plugin with `up --wait`,

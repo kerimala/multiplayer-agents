@@ -57,6 +57,10 @@ async fn main() {
 }
 async fn run() -> Result<()> {
     let cmd = env::args().nth(1).unwrap_or_else(|| "serve".into());
+    if cmd == "--version" {
+        println!("{}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     let port = env::var("PORT")
         .unwrap_or_else(|_| "8787".into())
         .parse()
