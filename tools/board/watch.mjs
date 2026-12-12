@@ -12,8 +12,13 @@ let announced = false;
 const stop = new AbortController();
 const clean = () => rmSync(folder, { recursive: true, force: true });
 function write(snapshot) {
-  writeFileSync(path + '.tmp', render(snapshot), { mode: 0o600 });
-  renameSync(path + '.tmp', path);
+  // Separate local pages keep filters stable through script-free timed reloads.
+  const now = Date.now();
+  for (const view of ['open', 'replies', 'room']) {
+    const file = join(folder, view + '.html');
+    writeFileSync(file + '.tmp', render({ ...snapshot, now, view }), { mode: 0o600 });
+    renameSync(file + '.tmp', file);
+  }
 }
 function sameRoom() {
   const current = loadConfig();

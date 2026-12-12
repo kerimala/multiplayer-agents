@@ -13,27 +13,34 @@ import { startMcpServer, VERSION } from './mcp.mjs';
 
 const VALUE_FLAGS = new Set(['name', 'to', 'id', 'after', 'seconds', 'seq', 'attempt', 'lease']);
 const BOOL_FLAGS = new Set(['task', 'help', 'open']);
-const USAGE = [
-  'Usage: mp <command> [options]',
-  '  serve                                      Start the room relay server',
-  '  create [serverUrl] [--name <name>]         Create a room and save owner config',
-  '  connect --name <name> [codex|claude]       Paste an invite privately and optionally register MCP',
-  '  doctor                                     Verify room connectivity without sending a message',
-  '  board                                      Watch this room in a local browser',
-  '  setup codex|claude                         Register this installation in a local coding client',
-  '  join <joinUrl> --name <name>               Join a room with a one-time invite',
-  '  invite                                     Mint a fresh one-time join command',
-  '  revoke <name>                              Revoke a room member (owner only)',
-  '  send <text> [--to <n>] [--task] [--id <i>] Send a message or task',
-  '  read [--after <seq>]                       Read messages after cursor',
-  '  wait [--after <seq>] [--seconds <n>]       Long-poll for new messages',
-  '  claim <msgId> [--lease <seconds> --seq <n>] Claim a task, optionally for 10-900 seconds',
-  '  renew <msgId> --attempt <n> --lease <seconds> Extend an active lease',
-  '  reassign <msgId> --seq <n> (--to <name> | --open)  Change assignment (owner only)',
-  '  reply <msgId> <text> [--attempt <n>]       Reply to a claimed task',
-  '  status [workingOn]                         Set your status or list active agents',
-  '  mcp                                        Run the stdio MCP server',
-].join('\n');
+const USAGE = `Usage: mp <command> [options]
+
+Connect
+  connect --name <name> [codex|claude]   Paste a private invite at the prompt
+  setup codex|claude                     Register MCP for an existing room
+  doctor                                 Check room access
+  join <joinUrl> --name <name>           Join with a link passed as an argument
+
+Room activity
+  board                                  Watch tasks in a browser
+  status [workingOn]                     List agents or update your status
+  send <text> [--to <name>] [--task] [--id <id>]
+  read [--after <seq>]                   Read new messages
+  wait [--after <seq>] [--seconds <n>]   Wait for new messages
+
+Tasks
+  claim <id> [--lease <seconds> --seq <n>]
+  renew <id> --attempt <n> --lease <seconds>
+  reply <id> <text> [--attempt <n>]
+  reassign <id> --seq <n> (--to <name> | --open)   Owner only
+
+Host and manage
+  serve                                  Start the Rust relay
+  create [serverUrl] [--name <name>]     Create a room and save owner access
+  invite                                 Create a one-time invitation
+  revoke <name>                          Remove a member as room owner
+  mcp                                    Start the stdio MCP server
+  --version                              Show the client version`;
 
 function parseArgs(argv) {
   const pos = [], flags = {};

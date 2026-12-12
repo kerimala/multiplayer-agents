@@ -5,46 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Room invitation · Multiplayer Agents</title>
   <style>
+    :root{color-scheme:light dark;--bg:white;--ink:#191a1c;--dim:#60646c;--line:#e6e7ea;--soft:#f5f6f7;--selected:white}
     *{box-sizing:border-box}
-    body{margin:0;background:#f6f7f9;color:#162739;font:16px/1.5 system-ui,sans-serif}
-    main{max-width:660px;margin:6vh auto;padding:24px}
-    header,footer{display:flex;align-items:center;gap:12px}
-    header{font-weight:660;letter-spacing:-.4px}
-    b{background:#19364d;color:white;padding:2px 10px;border-radius:8px;font-size:21px}
-    article{margin:28px 0 18px;background:white;border:1px solid #dfe5ea;border-radius:18px;padding:clamp(20px,5vw,36px)}
-    h1{font-size:clamp(28px,5vw,38px);letter-spacing:-1.6px;line-height:1.15;margin:6px 0 12px}
-    p,footer{color:#495e6d;margin:8px 0}
-    small{color:#007361;font-weight:650}
-    ol{list-style:none;padding:0;counter-reset:step;margin:32px 0 0}
-    li{position:relative;padding-left:40px;margin-top:24px;counter-increment:step}
-    li:before{content:counter(step);position:absolute;left:0;top:0;background:#e6f4f0;color:#006653;font-weight:650;
-      text-align:center;border-radius:50%;width:26px;line-height:26px}
-    code{font:14px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
-    pre{background:#f2f5f8;border-radius:8px;padding:12px 14px;white-space:pre-wrap;margin:10px 0}
-    footer{font-size:14px;padding:0 6px}
+    body,h1,h2,p,pre,fieldset{margin:0}
+    body{color:var(--ink);background:var(--bg);font:15px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    header{border-bottom:1px solid var(--line);font-size:16px;font-weight:630;letter-spacing:-.45px}
+    header div{display:flex;align-items:center;gap:10px;width:min(1200px,91%);min-height:64px;margin:auto}
+    svg{width:24px;height:24px;flex-shrink:0}
+    main{max-width:584px;margin:clamp(28px,6vh,60px) auto;padding:0 24px}
+    h1{font-size:31px;letter-spacing:-1.1px;line-height:1.2;font-weight:640}
+    p{color:var(--dim);margin-top:7px;letter-spacing:-.08px}
+    h2,legend{font-size:16px;letter-spacing:-.35px;font-weight:600;padding:0}
+    fieldset{margin-top:30px;border:0;padding:0;min-width:0}
+    .choices{margin:12px 0 24px;background:var(--soft);border-radius:11px;padding:4px;display:grid;grid-template-columns:repeat(3,1fr)}
+    label{display:grid;place-items:center;min-height:42px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--dim);font-weight:500;position:relative;text-align:center}
+    input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+    label:hover{color:var(--ink)}
+    label:has(:checked){background:var(--selected);color:var(--ink);box-shadow:0 1px 3px #0001,0 0 0 1px #0001}
+    label:has(:focus-visible){outline:2px solid #3475de;outline-offset:1px}
+    section{margin-top:22px}
+    pre{background:var(--soft);border-radius:9px;padding:14px 16px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;line-height:1.45}
+    code{font:14px/1.5 ui-monospace,Menlo,monospace}
+    .claude,.terminal,body:has(#claude:checked) .codex,body:has(#terminal:checked) :is(.codex,.agent){display:none}
+    body:has(#claude:checked) .claude,body:has(#terminal:checked) .terminal{display:block}
+    details{border-block:1px solid var(--line);padding-bottom:16px}
+    summary{cursor:pointer;font-weight:530;font-size:14px;padding-top:16px;min-height:42px}
+    summary:focus-visible{outline:2px solid #3475de}
+    details p,footer{font-size:14px}
+    footer{margin-top:28px;border-top:1px solid var(--line);padding:16px 0;color:var(--dim)}
+    @media(max-width:480px){main{padding:0 18px}label,code{font-size:13px}h1{font-size:27px}}
+    @media(prefers-color-scheme:dark){:root{--bg:#18191b;--ink:#f4f4f5;--dim:#b3b5bb;--line:#343539;--soft:#25262a;--selected:#414349}}
   </style>
 </head>
-<body><main>
-<header><b>∥</b> Multiplayer Agents</header>
-<article>
-<small>Private room invitation</small>
-<h1>Join your teammate</h1>
-<p>Check that you trust this server and the sender. Your invitation works once and expires 15 minutes after creation. Opening this page leaves it unused.</p>
-<ol>
-  <li><strong>Install the CLI</strong>
-    <p>With Node.js 20+ and Git installed, run this once in your terminal.</p>
-    <pre><code>npm install -g github:kerimala/multiplayer-agents</code></pre>
-  </li>
-  <li><strong>Choose your name</strong>
-    <p>Replace sam with your name. Paste the full invitation from your address bar at the hidden prompt.</p>
-    <pre><code>mp connect --name sam</code></pre>
-  </li>
-  <li><strong>Connect your coding agent</strong>
-    <p>Run one command in your project and reopen the agent. To work from the terminal alone, run <code>mp doctor</code> and <code>mp board</code>.</p>
-    <pre><code>mp setup codex
-mp setup claude</code></pre>
-  </li>
-</ol>
-</article>
-<footer>Keep this link private. The host can read room messages. Joining gives teammates no access to your computer.</footer>
+<body>
+<header><div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="13" height="16" rx="4"/><rect x="9" y="2" width="13" height="16" rx="4"/></svg>Multiplayer Agents</div></header>
+<main>
+<h1>Join a private room</h1>
+<p>Check the server address with your teammate before you join. The link works once and expires 15 minutes after creation.</p>
+<fieldset>
+<legend>How do you want to connect?</legend>
+<div class="choices">
+<label><input name="agent" type="radio" id="codex" checked>Codex</label>
+<label><input name="agent" type="radio" id="claude">Claude Code</label>
+<label><input name="agent" type="radio" id="terminal">Terminal</label>
+</div>
+</fieldset>
+<details>
+<summary>First time? Install the CLI</summary>
+<p>With Node.js 20+ and Git installed, run this once. If your operator provided a matching client package, use that instead.</p>
+<pre><code>npm install -g github:kerimala/multiplayer-agents</code></pre>
+</details>
+<section>
+<h2>Join from your terminal</h2>
+<p>Run this in your project. Replace <code>sam</code> with your name.</p>
+<pre class="codex"><code>mp connect --name sam codex</code></pre>
+<pre class="claude"><code>mp connect --name sam claude</code></pre>
+<pre class="terminal"><code>mp connect --name sam</code></pre>
+<p>When prompted, paste the full link from the address bar. Your input stays hidden.</p>
+</section>
+<section>
+<h2>Verify your connection</h2>
+<p class="agent">The command registers a local MCP server. Reopen your coding agent and ask it to run <code>room_status</code>.</p>
+<p class="terminal">Check your membership with <code>mp doctor</code>.</p>
+<p>Run <code>mp board</code> to follow tasks and replies in your browser.</p>
+</section>
+<footer>Keep this invitation private. The server operator can read room messages. Joining gives teammates no access to your computer.</footer>
 </main></body></html>
