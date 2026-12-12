@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import {
+  claimTask, createRoom, getStatus, joinRoom, loadConfig, mintInvite,
+  normalizeServerUrl, readMessages, replyTask, revokeMember, saveConfig,
+  sendMessage, setStatus,
+} from './client.mjs';
+import { startMcpServer } from './mcp.mjs';
+import { createRelay } from './relay.mjs';
+
+const VALUE_FLAGS = new Set(['name', 'to', 'id', 'after', 'seconds']);
+const BOOL_FLAGS = new Set(['task', 'help']);
+const USAGE = [
+  'Usage: mp <command> [options]',
+  '  serve                                      Start the room relay server',
+  '  create [serverUrl] [--name <name>]         Create a room and save owner config',
+  '  join <joinUrl> --name <name>               Join a room with a one-time invite',
+  '  invite                                     Mint a fresh one-time join command',
+  '  revoke <name>                              Revoke a room member (owner only)',
+  '  send <text> [--to <n>] [--task] [--id <i>] Send a message or task',
+  '  read [--after <seq>]                       Read messages after cursor',
+  '  wait [--after <seq>] [--seconds <n>]       Long-poll for new messages',
+  '  claim <msgId>                              Claim a task',
+  '  reply <msgId> <text>                       Reply to a claimed task',
+  '  status [workingOn]                         Set your status or list active agents',
+  '  mcp                                        Run the stdio MCP server',
+].join('\n');
+
+function parseArgs(argv) {
+  const pos = [], flags = {};
+  let end = false;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (end || !arg.startsWith('-') || arg === '-') { pos.push(arg); continue; }
+    if (arg === '--') { end = true; continue; }
+    if (arg === '-h') { flags.help = true; continue; }
+    if (!arg.startsWith('--')) throw new Error(`Unknown option: ${arg}`);
+    const eq = arg.indexOf('=');
+    const key = eq > 0 ? arg.slice(2, eq) : arg.slice(2);
+    if (BOOL_FLAGS.has(key) && eq < 0) { flags[key] = true; continue; }
+    if (VALUE_FLAGS.has(key)) {
+      const val = eq > 0 ? arg.slice(eq + 1) : argv[++i];
+      if (val === undefined) throw new Error(`Missing value for --${key}`);
+      flags[key] = val;
+      continue;
+    }
+    throw new Error(`Unknown option: ${arg}`);
+  }
+  return { pos, flags };
+}
+
+const formatMsg = m =>
+  `#${m.seq} [${m.kind}:${m.id}] ${m.from}${m.to ? ` -> ${m.to}` : ''}${m.owner ? ` (owner:${m.owner})` : ''}: ${m.text}${m.reply ? ` | reply: ${m.reply}` : ''}`;
+
+async function run(argv) {
+  const [cmd, ...rest] = argv;
+  if (!cmd || cmd === '-h' || cmd === '--help') { console.log(USAGE); return cmd ? 0 : 1; }
+  const { pos, flags } = parseArgs(rest);
+  if (flags.help) { console.log(USAGE); return 0; }
+
+  if (cmd === 'serve') {
+    const host = process.env.HOST || '127.0.0.1';
+    const server = createRelay();
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(Number(process.env.PORT || 8787), host, () => {
+        const displayHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+        process.stderr.write(`Relay listening on http://${displayHost}:${server.address().port}\n`);
+        const stop = () => { server.closeAllConnections(); server.close(() => resolve()); };
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+      });
+    });
+    return 0;
+  }
+  if (cmd === 'mcp') { await startMcpServer(); return 0; }
+
+  if (cmd === 'create') {
+    const serverUrl = normalizeServerUrl(pos[0] || process.env.MP_SERVER || 'http://127.0.0.1:8787');
+    const name = flags.name || 'owner';
+    const res = await createRoom(serverUrl, { name, adminKey: process.env.MP_ADMIN_KEY });
+    saveConfig({ serverUrl, roomId: res.roomId, name, token: res.ownerToken, owner: true, cursor: 0 });
+    console.log(`Created room ${res.roomId} as ${name}.\nmp join '${res.joinUrl}' --name <peer>`);
+    return 0;
+  }
+  if (cmd === 'join') {
+    if (!pos[0] || !flags.name) throw new Error('Usage: mp join <joinUrl> --name <name>');
+    const res = await joinRoom(pos[0], flags.name);
+    saveConfig({ serverUrl: res.serverUrl, roomId: res.roomId, name: res.name, token: res.token, owner: false, cursor: 0 });
+    console.log([
+      `Joined room ${res.roomId} as ${res.name}.`,
+      'MCP setup (Claude Code / Codex / Cursor / T3 Code):',
+      '  claude mcp add multiplayer-agents -- mp mcp',
+      '  codex mcp add multiplayer-agents -- mp mcp',
+      '  JSON (Cursor / T3 Code): {"mcpServers":{"multiplayer-agents":{"command":"mp","args":["mcp"]}}}',
+    ].join('\n'));
+    return 0;
+  }
+
+  const cfg = loadConfig();
+  if (cmd === 'invite') {
+    const { joinUrl } = await mintInvite(cfg);
+    console.log(`mp join '${joinUrl}' --name <peer>`);
+  } else if (cmd === 'revoke') {
+    if (!pos[0]) throw new Error('Usage: mp revoke <name>');
+    console.log(`Revoked ${(await revokeMember(cfg, pos[0])).revoked}.`);
+  } else if (cmd === 'send') {
+    const text = pos.join(' ');
+    if (!text) throw new Error('Usage: mp send <text> [--to <name>] [--task] [--id <id>]');
+    console.log(formatMsg(await sendMessage(cfg, { text, to: flags.to, kind: flags.task ? 'task' : 'message', id: flags.id })));
+  } else if (cmd === 'read' || cmd === 'wait') {
+    const after = flags.after !== undefined ? Number(flags.after) : (cfg.cursor ?? 0);
+    const total = cmd === 'wait' ? (flags.seconds !== undefined ? Number(flags.seconds) : 30) : 0;
+    if (!Number.isFinite(total) || total < 0) throw new Error('--seconds must be a non-negative number');
+    const deadline = Date.now() + total * 1000;
+    let res;
+    do {
+      const wait = cmd === 'wait' ? Math.min(30, Math.max(0, (deadline - Date.now()) / 1000)) : 0;
+      res = await readMessages(cfg, { after, wait });
+    } while (cmd === 'wait' && !res.messages.length && deadline - Date.now() > 50);
+    if (res.cursor > (cfg.cursor ?? 0)) saveConfig({ ...cfg, cursor: res.cursor });
+    if (!res.messages.length) console.log(`No new messages (cursor ${res.cursor}).`);
+    for (const m of res.messages) console.log(formatMsg(m));
+  } else if (cmd === 'claim') {
+    if (!pos[0]) throw new Error('Usage: mp claim <msgId>');
+    console.log(formatMsg(await claimTask(cfg, pos[0])));
+  } else if (cmd === 'reply') {
+    const [msgId, ...words] = pos;
+    const text = words.join(' ');
+    if (!msgId || !text) throw new Error('Usage: mp reply <msgId> <text>');
+    console.log(formatMsg(await replyTask(cfg, msgId, text)));
+  } else if (cmd === 'status') {
+    if (pos.length) {
+      const res = await setStatus(cfg, pos.join(' '));
+      console.log(`${res.name}: ${res.workingOn}`);
+    } else {
+      const { agents } = await getStatus(cfg);
+      if (!agents.length) console.log('No active agents.');
+      for (const a of agents) console.log(`${a.name}: ${a.workingOn}`);
+    }
+  } else {
+    throw new Error(`Unknown command: ${cmd}`);
+  }
+  return 0;
+}
+
+const isMain = () => {
+  try { return Boolean(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href; }
+  catch { return false; }
+};
+
+if (isMain()) {
+  run(process.argv.slice(2))
+    .then(code => { if (code) process.exitCode = code; })
+    .catch(err => { process.stderr.write(`Error: ${err?.message || err}\n`); process.exitCode = 1; });
+}
