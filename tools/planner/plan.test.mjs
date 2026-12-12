@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRelay } from '../../relay.mjs';
-import { createRoom, joinRoom, claimTask, replyTask, sendMessage } from '../../client.mjs';
+import { createRoom, joinRoom, claimTask, replyTask } from '../../client.mjs';
 import { validate, publish as dispatch, suggest, assess, assignment } from './plan.mjs';
 
 const base = '1'.repeat(40);
@@ -40,6 +40,7 @@ test('publish on explicit selection and gate dependencies on exact accepted repl
   await claimTask(peer, 'api');
   const result = await replyTask(peer, 'api', 'tests passed');
   await assert.rejects(publish(cfg, plan, 'ui'));
+  const { sendMessage } = await import('../../client.mjs');
   const other = { ...plan, tasks: [{ ...first, id: 'expired' }] };
   await publish(cfg, other, 'expired');
   await claimTask(peer, 'expired');
