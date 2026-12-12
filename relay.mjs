@@ -28,7 +28,7 @@ async function readBody(req) {
   return body;
 }
 
-function waitForChange(events, id, res, seconds) {
+function waitForChange(events, id, res, deadline) {
   return new Promise(resolve => {
     function wake() {
       clearTimeout(timer);
@@ -36,7 +36,7 @@ function waitForChange(events, id, res, seconds) {
       res.off('close', wake);
       resolve();
     }
-    const timer = setTimeout(wake, Math.min(30, seconds) * 1000);
+    const timer = setTimeout(wake, deadline - performance.now());
     events.once(id, wake);
     res.once('close', wake);
   });
@@ -135,10 +135,11 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
         const after = Number(searchParams.get('after'));
         const wait = Number(searchParams.get('wait'));
         check(Number.isSafeInteger(after) && after >= 0 && Number.isFinite(wait) && wait >= 0);
+        const deadline = performance.now() + Math.min(30, wait) * 1000;
         let current = room;
-        if (wait && room.seq <= after) {
+        while (current.seq <= after && performance.now() < deadline) {
           check(events.listenerCount(roomId) < 64, 429);
-          await waitForChange(events, roomId, res, wait);
+          await waitForChange(events, roomId, res, deadline);
           if (res.destroyed) return;
           current = load();
           member(current); // Revocation also interrupts outstanding reads.
