@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { isEntry } from '../entry.mjs';
-import { loadConfig, readMessages, sendMessage } from '../../client.mjs';
+import { loadConfig, normalizeServerUrl, readMessages, sendMessage } from '../../client.mjs';
 
 const valid = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s);
 function requireValue(value) { if (!value) throw new Error('Invalid plan, dependency or room binding'); }
@@ -50,15 +52,33 @@ export function assess(plan, actor, messages) {
   });
 }
 
-export async function publish(cfg, plan, id) {
+const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
+const dispatches = () => join(homedir(), '.multiplayer-agents', 'dispatches');
+
+export async function publish(cfg, plan, id, folder = dispatches()) {
   requireValue(plan.roomId === cfg.roomId && plan.serverUrl === cfg.serverUrl && plan.actor === cfg.name);
   const { messages } = await readMessages(cfg);
   const rows = assess(plan, cfg.name, messages);
+  // The key deliberately excludes task content. Editing a plan must not authorize a retry.
+  const key = taskId => join(folder, hash([normalizeServerUrl(cfg.serverUrl), cfg.roomId, cfg.name, taskId]));
+  for (const row of rows) {
+    if (row.seq !== undefined) continue;
+    try {
+      readFileSync(key(row.id));
+      row.state = 'missing';
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
   if (!id) return rows;
   const row = rows.find(r => r.id === id);
   if (row?.state !== 'ready') throw new Error('Assignment unavailable or already sent');
   const task = plan.tasks.find(t => t.id === id);
-  const sent = await sendMessage(cfg, { kind: 'task', id, to: task.to, text: assignment(plan.base, task) });
+  const request = { kind: 'task', id, to: task.to, text: assignment(plan.base, task) };
+  // Reserve before POST. Even a failed response may follow a committed assignment.
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  writeFileSync(key(id), hash(request) + '\n', { flag: 'wx', mode: 0o600 });
+  const sent = await sendMessage(cfg, request);
   return { id, seq: sent.seq };
 }
 

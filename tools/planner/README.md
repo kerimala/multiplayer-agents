@@ -37,5 +37,18 @@ watch for changes, automatically replan or grant permissions.
 
 The draft process receives HOME and PATH. Use a CLI signed in under the default home.
 Malformed model output stops the command. No assignment is sent during drafting.
-A previously sent task with no recorded approval may look ready again if it leaves
-room history. Check your own dispatch records before sending it again.
+
+## Interrupted sends and missing history
+
+Before sending, the planner reserves the task ID for this server, room and sender in
+`~/.multiplayer-agents/dispatches/`. Each marker contains a digest of the proposed
+assignment. The file name is a digest of the reservation key. There is no automatic expiry.
+
+If the task disappears or the relay never confirms delivery, inspect reports `missing`
+and blocks sending that ID again from the same home directory. Check the original work
+with the recipient. If a replacement is necessary, agree to stop the old work first,
+choose a fresh ID, update dependencies and review the plan again. Keep the markers.
+
+This protects sends made with this version on one machine. Other computers, deleted
+markers and older work have no shared record. Use one dispatching machine per plan.
+A marker records an attempt only. It grants no approval and cannot reconstruct a lost reply.
