@@ -18,6 +18,8 @@ const USAGE = [
   '  serve                                      Start the room relay server',
   '  create [serverUrl] [--name <name>]         Create a room and save owner config',
   '  connect --name <name> [codex|claude]       Paste an invite privately and optionally register MCP',
+  '  doctor                                     Verify room connectivity without sending a message',
+  '  board                                      Watch this room in a local browser',
   '  setup codex|claude                         Register this installation in a local coding client',
   '  join <joinUrl> --name <name>               Join a room with a one-time invite',
   '  invite                                     Mint a fresh one-time join command',
@@ -110,6 +112,24 @@ async function run(argv) {
     console.log(`Created room ${res.roomId} as ${name}.\nmp join '${res.joinUrl}' --name <peer>`);
     return 0;
   }
+  if (cmd === 'doctor') {
+    const cfg = loadConfig();
+    try {
+      const { agents } = await getStatus(cfg);
+      if (!Array.isArray(agents)) throw new Error();
+    } catch (error) {
+      if (error.status === 401 || error.status === 403)
+        throw new Error('Membership was rejected. Ask the owner to check access.');
+      if (error.status === 404) throw new Error('Room unavailable. Check your selected host and room.');
+      throw new Error('Could not verify the relay. Check network, HTTPS and host settings.');
+    }
+    console.log('Room access verified. Run room_status in your coding client to check MCP.');
+    return 0;
+  }
+  if (cmd === 'board') {
+    await import('./tools/board/watch.mjs');
+    return 0;
+  }
   if (cmd === 'setup') {
     if (pos.length !== 1) throw new Error('Usage: mp setup codex|claude');
     setupAgent(pos[0]);
@@ -127,7 +147,7 @@ async function run(argv) {
     try { cfg = await joinRoom(invitation, flags.name); }
     catch { throw new Error('Could not join. Check the name, server and invitation expiry. Request a fresh link if needed.'); }
     saveConfig({ ...cfg, owner: false, cursor: 0 });
-    console.log('Joined. Run mp status or mp setup codex|claude.');
+    console.log('Joined. Run mp doctor to check room access.');
     if (pos.length) setupAgent(pos[0]);
     return 0;
   }

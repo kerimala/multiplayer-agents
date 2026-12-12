@@ -7,7 +7,7 @@ import { isEntry } from '../entry.mjs';
 import assert from 'node:assert/strict';
 
 const expected = ['LICENSE', 'README.md', 'cli.mjs', 'client.mjs', 'mcp.mjs', 'package.json',
-  'protocol.md'].sort();
+  'protocol.md', 'tools/board/watch.mjs', 'tools/board/render.mjs', 'tools/board/style.css'].sort();
 
 export function verify(files, metadata, revision) {
   assert.deepEqual([...files].sort(), expected, 'Unexpected archive contents');
@@ -41,7 +41,7 @@ function build() {
       assert.deepEqual(readFileSync(join(cwd, file)), readFileSync(file), 'Pack changed ' + file);
     }
     const help = run(process.execPath, ['cli.mjs', '--help'], { cwd });
-    for (const command of ['serve', 'claim', 'reply', 'mcp']) assert.ok(help.includes(command));
+    for (const command of ['serve', 'connect', 'setup', 'doctor', 'board', 'claim', 'reply', 'mcp']) assert.ok(help.includes(command));
     const data = readFileSync(archive);
     const hash = createHash('sha256').update(data).digest('hex');
     const folder = resolve('dist', sha);

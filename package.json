@@ -18,6 +18,9 @@
     "client.mjs",
     "cli.mjs",
     "mcp.mjs",
+    "tools/board/watch.mjs",
+    "tools/board/render.mjs",
+    "tools/board/style.css",
     "protocol.md",
     "README.md",
     "LICENSE"

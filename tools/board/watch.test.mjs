@@ -25,7 +25,7 @@ test('watch leaves the cursor alone and removes its file after revocation', { ti
   const file = join(dir, 'config.json');
   saveConfig({ ...peer, cursor: 0 }, file);
   await sendMessage(owner, { kind: 'task', id: 'check', to: 'ben', text: 'Review the search results' });
-  const child = spawn(process.execPath, ['tools/board/watch.mjs'], {
+  const child = spawn(process.execPath, ['cli.mjs', 'board'], {
     env: { ...process.env, MP_CONFIG: file, TMPDIR: dir, TMP: dir, TEMP: dir },
   });
   t.after(() => { if (child.exitCode === null) child.kill(); });

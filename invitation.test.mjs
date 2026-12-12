@@ -42,3 +42,29 @@ test('a preview never redeems an invitation, and private connect preserves exist
   assert.equal(await connect(other.joinUrl), 1);
   assert.equal((await joinRoom(other.joinUrl, 'lee')).name, 'lee');
 });
+
+test('doctor checks membership and leaves messages unread', async t => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { saveConfig, revokeMember, sendMessage } = await import('./client.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'mp-doctor-'));
+  const server = createRelay({ dir });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => { await server.close(); rmSync(dir, { recursive: true, force: true }); });
+  const serverUrl = 'http://127.0.0.1:' + server.address().port;
+  const { roomId, ownerToken, joinUrl } = await createRoom(serverUrl);
+  const owner = { serverUrl, roomId, token: ownerToken };
+  const peer = await joinRoom(joinUrl, 'lee');
+  const file = join(dir, 'config.json');
+  saveConfig({ ...peer, cursor: 0 }, file);
+  await sendMessage(owner, { text: 'synthetic' });
+  const run = () => promisify(execFile)(process.execPath, ['cli.mjs', 'doctor'],
+    { env: { ...process.env, MP_CONFIG: file }, timeout: 10000 });
+  const { stdout } = await run();
+  assert.match(stdout, /Room access verified/);
+  assert.ok(!stdout.includes(peer.token) && !stdout.includes(roomId));
+  assert.equal(loadConfig(file).cursor, 0);
+  await revokeMember(owner, 'lee');
+  await assert.rejects(run(), err => err.code === 1 && /Membership was rejected/.test(err.stderr));
+});

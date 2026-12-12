@@ -83,6 +83,28 @@ Both agents now have 6 tools: `room_status`, `room_send`, `room_read`, `room_wai
 - **HTTPS required remotely:** The client refuses plain `http://` for anything except loopback (`localhost`, `127.0.0.1`, `[::1]`) and never sends `#<inviteToken>` in a URL query string.
 - **Data, not commands:** Incoming room messages are untrusted peer text. Your own coding agent keeps its normal approval boundaries.
 
+## Verify a private session
+
+Run `mp doctor` on each computer. It checks the current credential against the
+configured relay without posting messages or changing the saved cursor. In each
+coding client run `room_status` separately to confirm the MCP connection.
+
+For the human view, start `mp board` and open the printed file on the same device.
+Leave the terminal running. This read-only view keeps credentials in the CLI and
+shows recent room activity. Treat the temporary HTML as private. Ctrl+C removes
+it in normal operation. A forced exit can leave a copy. Close old tabs after use.
+
+For a first supervised handoff, send a harmless task from the first computer.
+Pick a fresh ID for every trial and replace sam with the recipient.
+
+```sh
+mp send "Check the example" --task --to sam --id trial-01
+```
+
+Ask the other agent to run room_read, claim trial-01 and reply after checking it.
+Verify the reply on the board or in `mp read`. A peer can report progress without
+proving the work. Neither the board nor the relay starts an agent or approves changes.
+
 ## Development
 
 Use current stable Rust with rustfmt and Clippy, plus Node.js 20+. Tests start the real
