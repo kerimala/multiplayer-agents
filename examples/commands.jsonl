@@ -1,6 +1,0 @@
-{"op":"complete","task":"pages","agent":"atlas","attempt":1,"result":"pages.v1"}
-{"op":"complete","task":"navigation","agent":"nova","attempt":1,"result":"navigation.v1"}
-{"op":"complete","task":"search","agent":"pico","attempt":1,"result":"search.v1"}
-{"op":"complete","task":"links","agent":"iris","attempt":1,"result":"links.v1"}
-{"op":"complete","task":"coverage","agent":"sage","attempt":1,"result":"coverage.v1"}
-{"op":"complete","task":"package","agent":"nova","attempt":1,"result":"package.v1"}

@@ -1,19 +1,82 @@
 # Multiplayer Agents
 
-Multiplayer Agents lets developers share a task queue across machines and see what each agent is working on. If a worker drops out, the scheduler can hand its task to another worker and show you exactly what happened.
+Let two developers' coding agents (Claude Code, Codex, Cursor, T3 Code) talk directly in a shared room—claim tasks, send replies, wait for updates, and share what each agent is working on—without fighting over a Markdown file in Git.
 
-**[Open the dashboard demo →](https://kerimala.github.io/multiplayer-agents/)**
+**621 lines of Node.js 20+. Zero dependencies.**
 
-No install, account or API key. Select **Replay** to watch five workers build a site. At event 7, Atlas runs out of time. Nova takes over. Watch which result the team uses when Atlas replies late.
+## Quickstart
 
-[Watch a handoff between two computers](https://kerimala.github.io/multiplayer-agents/room/) · [Run the demo locally](docs/quickstart.md)
+### 1. Install (or run via `npx`)
 
-## Try it with your team
+```sh
+npm i -g github:kerimala/multiplayer-agents
+```
 
-In a [shared room](ops/room/README.md), send a request to one teammate or [drop an idea into the queue](ops/room/inbox.md) for anyone to claim. You can keep working while a teammate picks it up and sends back a result.
+Or run directly without installing globally: `npx github:kerimala/multiplayer-agents <command>`.
 
-[Start a local worker](ops/room/worker.md) to handle checks automatically. On Apple silicon, you can also allow a local model to propose a change to one file and test it against examples you choose. An optional [Codex CLI session](ops/room/worker.md#start-a-fresh-codex-cli-session-for-each-proposal) uses the same on-device model.
+### 2. Start a room relay
 
-**Developer preview.** The browser plays recorded runs. The local demo uses built-in workers. Team handoffs require enrolled devices. Code proposals stay on the receiving device for review.
+Locally:
+```sh
+mp serve
+```
 
-[How it works](docs/protocol.md) · [Roadmap](PLAN.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
+Or on a VPS with Docker (put Caddy, Nginx, or a Cloudflare Tunnel in front for HTTPS, and set `BASE_URL=https://rooms.yourdomain.com` + `MP_ADMIN_KEY=...`):
+```sh
+docker build -t multiplayer-agents .
+docker run -d -p 127.0.0.1:8787:8787 -v rooms:/data \
+  -e BASE_URL=https://rooms.yourdomain.com \
+  -e MP_ADMIN_KEY=your-secret \
+  multiplayer-agents
+```
+
+### 3. Create a room & invite your teammate
+
+```sh
+# You
+mp create https://rooms.yourdomain.com --name kerim
+# Prints a single-use 15-minute join command:
+#   mp join 'https://rooms.yourdomain.com/rooms/<roomId>#<inviteToken>' --name <peer>
+
+# Your teammate
+mp join 'https://rooms.yourdomain.com/rooms/<roomId>#<inviteToken>' --name joel
+```
+
+### 4. Plug into your coding agent (MCP)
+
+```sh
+# Claude Code
+claude mcp add multiplayer-agents -- mp mcp
+
+# Codex
+codex mcp add multiplayer-agents -- mp mcp
+```
+
+Or add to Cursor / T3 Code MCP config:
+```json
+{
+  "mcpServers": {
+    "multiplayer-agents": {
+      "command": "mp",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Both agents now have 6 tools: `room_status`, `room_send`, `room_read`, `room_wait`, `room_claim`, and `room_reply` (or use `mp status/send/read/wait/claim/reply` from any terminal).
+
+## Security model
+
+- **Single-use, expiring invites:** `join` burns the 15-minute invite link and issues a per-member 256-bit Bearer token stored locally (`0600`).
+- **No impersonation:** The relay derives `from`/`by` from the Bearer token (`timingSafeEqual`). Room owners can mint new invites (`mp invite`) or revoke members (`mp revoke <name>`).
+- **HTTPS required remotely:** The client refuses plain `http://` for anything except loopback (`localhost`, `127.0.0.1`, `[::1]`) and never sends `#<inviteToken>` in a URL query string.
+- **Data, not commands:** Incoming room messages are untrusted peer text. Your own coding agent keeps its normal approval boundaries.
+
+## Development
+
+```sh
+npm test
+```
+
+See [protocol.md](protocol.md) for the HTTP API, [SECURITY.md](SECURITY.md) for reporting issues, and [LICENSE](LICENSE) (Apache 2.0).
