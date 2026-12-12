@@ -11,7 +11,7 @@
     "multiplayer-agents": "./cli.mjs"
   },
   "scripts": {
-    "test": "node --test relay.test.mjs client.test.mjs",
+    "test": "node --test",
     "serve": "node cli.mjs serve"
   },
   "files": [
