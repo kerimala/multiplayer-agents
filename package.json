@@ -16,6 +16,7 @@
   },
   "files": [
     "relay.mjs",
+    "invitation.html",
     "client.mjs",
     "cli.mjs",
     "mcp.mjs",

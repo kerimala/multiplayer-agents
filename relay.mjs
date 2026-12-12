@@ -84,6 +84,15 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
         return send({ ok: true });
       }
       if (limits) count('global', limits.requests);
+      if (get && /^\/rooms\/[a-f0-9]{32}\/?$/.test(pathname)) {
+        const page = readFileSync(new URL('./invitation.html', import.meta.url));
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+        });
+        return res.end(page);
+      }
       const secret = /^Bearer (\S+)$/i.exec(req.headers.authorization)?.[1];
       const create = post && pathname === '/rooms';
       if (create && admin) check(matches(admin, secret), 401);

@@ -17,7 +17,7 @@ shasum -a 256 -c *.tgz.sha256
 tar -tzf *.tgz
 ```
 
-The eight package files contain the CLI, MCP server, relay and public documentation.
+The package files contain the CLI, MCP server, relay and public documentation.
 Experimental checkout tools are excluded. The tarball has no publisher signature.
 Review the version, provenance, changelog and intended channel separately.
 This job cannot write to the repository or publish to a registry.

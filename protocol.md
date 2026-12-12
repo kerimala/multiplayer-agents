@@ -4,10 +4,10 @@ Run one Node.js 20+ process with `node relay.mjs`. It listens on loopback port 8
 Set `HOST`, `PORT` and `DATA_DIR` as needed. The default store is `~/.multiplayer-agents/rooms-v2`.
 Use a private persistent directory and a single writer. Each change replaces one room's JSON file.
 
-To host locally with Docker, build the two-file image and mount a named volume.
+To host locally with Docker, build the relay image and mount a named volume.
 
 ```sh
-tar --format ustar -cf - Dockerfile relay.mjs | docker build -t multiplayer-room -
+tar --format ustar -cf - Dockerfile relay.mjs invitation.html | docker build -t multiplayer-room -
 docker run --rm -p 127.0.0.1:8787:8787 -v rooms:/data multiplayer-room
 ```
 
@@ -109,3 +109,10 @@ and a JSON body containing `confirm` equal to the full room ID. A mismatch retur
 400 and a non-owner receives 403. Success returns `{"deleted":true}`, removes
 the active file and wakes waiting reads with 404. This cannot remove backups
 or local copies. Restoring an older backup can restore access and deleted rooms.
+
+## Opening an invitation
+
+`GET /rooms/:id` returns the same static HTML instructions for every well-formed ID.
+It never looks up a room, runs client scripts or consumes a token. Only a successful
+join POST redeems the fragment. Treat browser history, clipboard and invite links
+as private. Expired or already-used invitations require a fresh owner invitation.

@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-import { realpathSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
+import { existsSync, realpathSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  claimTask, createRoom, getStatus, joinRoom, loadConfig, mintInvite,
+  claimTask, configPath, createRoom, getStatus, joinRoom, loadConfig, mintInvite,
   normalizeServerUrl, readMessages, replyTask, revokeMember, saveConfig,
   sendMessage, setStatus,
 } from './client.mjs';
@@ -15,6 +18,8 @@ const USAGE = [
   'Usage: mp <command> [options]',
   '  serve                                      Start the room relay server',
   '  create [serverUrl] [--name <name>]         Create a room and save owner config',
+  '  connect --name <name> [codex|claude]       Paste an invite privately and optionally register MCP',
+  '  setup codex|claude                         Register this installation in a local coding client',
   '  join <joinUrl> --name <name>               Join a room with a one-time invite',
   '  invite                                     Mint a fresh one-time join command',
   '  revoke <name>                              Revoke a room member (owner only)',
@@ -53,6 +58,33 @@ function parseArgs(argv) {
 const formatMsg = m =>
   `#${m.seq} [${m.kind}:${m.id}] ${m.from}${m.to ? ` -> ${m.to}` : ''}${m.owner ? ` (owner:${m.owner})` : ''}: ${m.text}${m.reply ? ` | reply: ${m.reply}` : ''}`;
 
+async function promptInvite() {
+  const sink = new Writable({ write(_chunk, _enc, done) { done(); } });
+  const reader = createInterface({ input: process.stdin, output: sink, terminal: Boolean(process.stdin.isTTY) });
+  if (process.stdin.isTTY) process.stderr.write('Paste the full private invitation (hidden), then press Enter: ');
+  try {
+    for await (const line of reader) return line.trim();
+    throw new Error('No invitation received');
+  } finally {
+    reader.close();
+    if (process.stdin.isTTY) process.stderr.write('\n');
+  }
+}
+
+function setupAgent(agent) {
+  if (!['codex', 'claude'].includes(agent)) throw new Error('Usage: mp setup codex|claude');
+  if (process.env.MP_CONFIG) throw new Error('Custom configuration. Register mp mcp manually with the same MP_CONFIG.');
+  loadConfig();
+  const name = 'multiplayer-agents';
+  try {
+    execFileSync(agent, ['mcp', 'add', name, '--', process.execPath, fileURLToPath(import.meta.url), 'mcp'],
+      { stdio: 'ignore', timeout: 20000 });
+  } catch {
+    throw new Error('Automatic setup failed. Check the client installation or register mp mcp manually. Membership is saved.');
+  }
+  console.log('Registered ' + name + '. Reopen your agent and check room_status.');
+}
+
 async function run(argv) {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === '-h' || cmd === '--help') { console.log(USAGE); return cmd ? 0 : 1; }
@@ -82,6 +114,27 @@ async function run(argv) {
     const res = await createRoom(serverUrl, { name, adminKey: process.env.MP_ADMIN_KEY });
     saveConfig({ serverUrl, roomId: res.roomId, name, token: res.ownerToken, owner: true, cursor: 0 });
     console.log(`Created room ${res.roomId} as ${name}.\nmp join '${res.joinUrl}' --name <peer>`);
+    return 0;
+  }
+  if (cmd === 'setup') {
+    if (pos.length !== 1) throw new Error('Usage: mp setup codex|claude');
+    setupAgent(pos[0]);
+    return 0;
+  }
+  if (cmd === 'connect') {
+    if (!flags.name || pos.length > 1 || (pos.length && !['codex', 'claude'].includes(pos[0])))
+      throw new Error('Usage: mp connect --name <name> [codex|claude]');
+    if (existsSync(configPath()))
+      throw new Error('Room configuration already exists. Choose a new MP_CONFIG path to keep both memberships.');
+    if (pos.length && process.env.MP_CONFIG)
+      throw new Error('Custom configuration. Omit the client name and register mp mcp manually with the same MP_CONFIG.');
+    const invitation = await promptInvite();
+    let cfg;
+    try { cfg = await joinRoom(invitation, flags.name); }
+    catch { throw new Error('Could not join. Check the name, server and invitation expiry. Request a fresh link if needed.'); }
+    saveConfig({ ...cfg, owner: false, cursor: 0 });
+    console.log('Joined. Run mp status or mp setup codex|claude.');
+    if (pos.length) setupAgent(pos[0]);
     return 0;
   }
   if (cmd === 'join') {

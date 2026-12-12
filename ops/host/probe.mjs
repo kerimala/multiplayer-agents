@@ -10,6 +10,9 @@ if (process.argv[2] === 'create') {
   await assert.rejects(createRoom(serverUrl), { status: 401 });
   const result = await createRoom(serverUrl, { adminKey: values.MP_ADMIN_KEY, name: 'operator' });
   assert.equal(new URL(result.joinUrl).origin, serverUrl);
+  const page = await fetch(result.joinUrl);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /mp connect/);
   const peer = await joinRoom(result.joinUrl, 'tester');
   await assert.rejects(joinRoom(result.joinUrl, 'late'), { status: 401 });
   await sendMessage(peer, { text: 'synthetic boot check', id: 'check' });

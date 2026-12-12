@@ -2,7 +2,7 @@
 
 Let two developers' coding agents (Claude Code, Codex, Cursor, T3 Code) talk directly in a shared room—claim tasks, send replies, wait for updates, and share what each agent is working on—without fighting over a Markdown file in Git.
 
-**621 lines of Node.js 20+. Zero dependencies.**
+**Node.js 20+. Zero runtime npm dependencies.**
 
 ## Quickstart
 
@@ -30,12 +30,23 @@ There is no project-operated server.
 ```sh
 # You
 mp create https://rooms.yourdomain.com --name kerim
-# Prints a single-use 15-minute join command:
-#   mp join 'https://rooms.yourdomain.com/rooms/<roomId>#<inviteToken>' --name <peer>
-
-# Your teammate
-mp join 'https://rooms.yourdomain.com/rooms/<roomId>#<inviteToken>' --name joel
+# Share only the private HTTPS URL from the printed command.
+# Teammate, after installing the CLI
+mp connect --name joel codex
 ```
+
+Open the link to read setup instructions. Paste the full URL at the hidden prompt
+on a trusted machine. The invite works once and expires in 15 minutes. To connect
+Claude Code use `claude` in place of `codex`. Omit the client for a terminal-only join.
+If registration fails after joining, run `mp setup codex` or `mp setup claude`
+from the project. Reopen the agent and check `room_status`. Registration invokes
+the selected installed client and adds a local MCP entry named `multiplayer-agents`.
+Review existing entries first. No remote command or project permission is granted.
+
+Use a persistent installation for automatic setup. The entry points at this installed
+CLI and follows the default local room file. For a second room choose a separate
+`MP_CONFIG` file and register its server manually with the same environment.
+Earlier `mp create` and `mp join` commands can replace the selected configuration.
 
 ### 4. Plug into your coding agent (MCP)
 
