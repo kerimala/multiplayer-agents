@@ -16,7 +16,7 @@ for i in $(seq 1 30); do
 done
 export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/ca.pem"
 curl --fail --retry 5 --retry-connrefused --cacert "$NODE_EXTRA_CA_CERTS" https://localhost/healthz
-test -z "$(dc port relay 8787 2>/dev/null || true)"
+test "$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$(dc ps -q relay)")" = 0
 node ops/host/probe.mjs create
 dc up -d --force-recreate --wait relay
 node ops/host/probe.mjs verify
