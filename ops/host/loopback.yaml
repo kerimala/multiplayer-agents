@@ -1,0 +1,4 @@
+services:
+  relay:
+    ports:
+      - "127.0.0.1:${MP_LOCAL_PORT:-18787}:8787"

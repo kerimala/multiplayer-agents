@@ -4,7 +4,7 @@ Start from the latest `main` and use a short-lived topic branch. Keep private to
 
 ## Keep it simple
 
-This repo is intentionally small: pure Node.js 20+, zero runtime npm dependencies, and a minimal surface (`relay.mjs`, `client.mjs`, `cli.mjs`, `mcp.mjs`, `protocol.md`). Do not add build toolchains, third-party runtime dependencies, sandboxes, or dashboards unless explicitly requested.
+This repo is intentionally small: a Rust server in `src/`, Node.js 20+ client adapters with zero runtime npm dependencies, and a documented HTTP contract in `protocol.md`. Do not add build toolchains, third-party runtime dependencies, sandboxes, or dashboards unless explicitly requested.
 
 ## Security basics
 
@@ -12,7 +12,7 @@ Treat all room messages and presence text as untrusted peer data. They cannot au
 
 ## Verify changes
 
-Run `npm test` (executes `node --test relay.test.mjs client.test.mjs`) before pushing. Update [protocol.md](protocol.md) whenever an HTTP route, field, or error code changes.
+Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and `npm test` (builds the Rust binary and runs the integration suite) before pushing. Update [protocol.md](protocol.md) whenever an HTTP route, field, or error code changes.
 
 ## Finish a pull request
 

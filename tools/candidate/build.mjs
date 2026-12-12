@@ -7,13 +7,20 @@ import { isEntry } from '../entry.mjs';
 import assert from 'node:assert/strict';
 
 const expected = ['LICENSE', 'README.md', 'cli.mjs', 'client.mjs', 'mcp.mjs', 'package.json',
-  'protocol.md', 'relay.mjs'].sort();
+  'protocol.md', 'tools/board/README.md', 'tools/board/watch.mjs', 'tools/board/render.mjs', 'tools/board/style.css'].sort();
+
+const hostFiles = [
+  '.dockerignore', 'Cargo.lock', 'Cargo.toml', 'Dockerfile', 'LICENSE', 'SECURITY.md',
+  'compose.yaml', 'invitation.html', 'protocol.md', 'ops/host/Caddyfile', 'ops/host/README.md',
+  'ops/host/edge.yaml', 'ops/host/host', 'ops/host/loopback.yaml', 'ops/host/trial.md',
+  'src/main.rs', 'src/room.rs', 'src/server.rs', 'src/storage.rs',
+].sort();
 
 export function verify(files, metadata, revision) {
   assert.deepEqual([...files].sort(), expected, 'Unexpected archive contents');
   assert.match(revision, /^[a-f0-9]{40}$/);
   assert.equal(metadata.name, 'multiplayer-agents');
-  assert.match(metadata.version, /^\d+\.\d+\.\d+$/);
+  assert.match(metadata.version, /^\d+\.\d+\.\d+(?:-rc\.[1-9]\d*)?$/);
   for (const key of ['dependencies', 'optionalDependencies', 'peerDependencies'])
     assert.equal(Object.keys(metadata[key] || {}).length, 0);
   assert.deepEqual(metadata.bin, { mp: './cli.mjs', 'multiplayer-agents': './cli.mjs' });
@@ -41,7 +48,21 @@ function build() {
       assert.deepEqual(readFileSync(join(cwd, file)), readFileSync(file), 'Pack changed ' + file);
     }
     const help = run(process.execPath, ['cli.mjs', '--help'], { cwd });
-    for (const command of ['serve', 'claim', 'reply', 'mcp']) assert.ok(help.includes(command));
+    for (const command of ['serve', 'connect', 'setup', 'doctor', 'board', 'claim', 'reply', 'mcp']) assert.ok(help.includes(command));
+    assert.equal(run(process.execPath, ['cli.mjs', '--version'], { cwd }), metadata.version);
+    const version = readFileSync('Cargo.toml', 'utf8').match(/^version = "([^"]+)"$/m)?.[1];
+    assert.equal(version, metadata.version, 'Client and relay version mismatch');
+    const host = 'mp-host-' + version + '.tar.gz';
+    const hostArchive = join(temp, host);
+    run('git', ['archive', '--format=tar.gz', '--prefix=mp-host/', '--output=' + hostArchive, sha, '--', ...hostFiles]);
+    const entries = run('tar', ['-tzf', hostArchive]).split(/\r?\n/).filter(f => !f.endsWith('/'));
+    assert.deepEqual(entries.sort(), hostFiles.map(f => 'mp-host/' + f));
+    run('tar', ['-xzf', hostArchive, '-C', temp]);
+    for (const file of hostFiles) {
+      assert.deepEqual(readFileSync(join(temp, 'mp-host', file)), readFileSync(file), 'Host archive changed ' + file);
+    }
+    const hostData = readFileSync(hostArchive);
+    const hostHash = createHash('sha256').update(hostData).digest('hex');
     const data = readFileSync(archive);
     const hash = createHash('sha256').update(data).digest('hex');
     const folder = resolve('dist', sha);
@@ -49,7 +70,10 @@ function build() {
     mkdirSync(folder);
     writeFileSync(join(folder, name), data);
     writeFileSync(join(folder, name + '.sha256'), hash + '  ' + name + '\n');
-    writeFileSync(join(folder, 'source.json'), JSON.stringify({ sha, name, sha256: hash }, null, 2) + '\n');
+    writeFileSync(join(folder, host), hostData);
+    writeFileSync(join(folder, host + '.sha256'), hostHash + '  ' + host + '\n');
+    const source = { sha, version, name, sha256: hash, host: { name: host, sha256: hostHash } };
+    writeFileSync(join(folder, 'source.json'), JSON.stringify(source, null, 2) + '\n');
     console.log('Verified candidate in dist/' + sha);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }

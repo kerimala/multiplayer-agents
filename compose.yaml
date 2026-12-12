@@ -1,0 +1,28 @@
+name: mp-rooms
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
+    environment:
+      MP_SELF_HOSTED: "1"
+      BASE_URL: https://${MP_DOMAIN:?Set MP_DOMAIN}
+      MP_ADMIN_KEY: ${MP_ADMIN_KEY:?Generate MP_ADMIN_KEY}
+    volumes:
+      - rooms:/data
+    healthcheck:
+      test: ["CMD", "mp-relay", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  rooms:

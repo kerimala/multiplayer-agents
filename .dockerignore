@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!invitation.html
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/*.rs

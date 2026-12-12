@@ -16,7 +16,7 @@ jobs:
     # Job display name matches existing main branch protection required status checks.
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +29,11 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Verify the Rust relay
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
       - name: Run relay, CLI, and MCP tests
         run: npm test
 
@@ -54,3 +59,18 @@ jobs:
           path: dist/${{ github.sha }}/
           if-no-files-found: error
           retention-days: 7
+
+  self-host:
+    name: Self-hosted HTTPS and persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Exercise both deployment modes in an isolated runner
+        run: sh ops/host/check-container.sh

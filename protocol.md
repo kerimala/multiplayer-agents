@@ -1,18 +1,20 @@
 # Room protocol
 
-Run one Node.js 20+ process with `node relay.mjs`. It listens on loopback port 8787.
+Run one Rust process with `cargo run --locked --release -- serve`. It listens on loopback port 8787.
 Set `HOST`, `PORT` and `DATA_DIR` as needed. The default store is `~/.multiplayer-agents/rooms-v2`.
-Use a private persistent directory and a single writer. Each change replaces one room's JSON file.
+Use a private persistent directory and a single writer. Each change replaces one room's JSON file. Keep this directory dedicated to the relay.
 
-To host locally with Docker, build the two-file image and mount a named volume.
+To check an empty Docker data volume, build the image from the repository root.
 
 ```sh
-tar --format ustar -cf - Dockerfile relay.mjs | docker build -t multiplayer-room -
-docker run --rm -p 127.0.0.1:8787:8787 -v rooms:/data multiplayer-room
+docker build -t multiplayer-room .
+# Validate the image without opening network ports.
+docker run --rm --network none -v rooms:/data multiplayer-room backup >/dev/null
 ```
 
-For remote clients, put the relay behind HTTPS and set `BASE_URL` to the public HTTPS origin.
-Set `MP_ADMIN_KEY` to restrict creation. Pass these through the hosting environment.
+For remote clients use [the self-hosted stack](ops/host/README.md).
+The Rust process requires the hosted preset for a non-loopback bind. In local mode
+leave BASE_URL unset. The file lock prevents a second writer in the same data directory.
 Keep credentials, invite links and request bodies out of logs. Only use HTTP on loopback.
 
 ## Create and join
@@ -86,3 +88,33 @@ Use the JavaScript client functions `claimTask`, `renewTask`, `replyTask` and
 Back up room data before downgrading. Older relays ignore lease metadata and may evict
 unfinished tasks. Expiry cannot undo external side effects. Check any previous work
 before reassigning a task with effects outside the room.
+
+## Private self-hosted instances
+
+`GET /healthz` returns 200 with `{"ok":true}` if the process can open its data directory for reading.
+It discloses no room information. It does not measure free disk space or DNS reachability.
+
+Start the standalone server with `MP_SELF_HOSTED=1`, an HTTPS origin in `BASE_URL`
+(no path or trailing slash), `DATA_DIR` and a randomly generated `MP_ADMIN_KEY` of
+32–128 URL-safe alphanumeric, hyphen or underscore characters. Missing or invalid
+settings stop startup. The admin key authorizes creation only. Distribute individual
+invitations to peers. Use an edge proxy for TLS and traffic controls.
+
+The self-hosted preset allows 100 room files and 64 names per room including owner
+and revoked names. A process accepts 600 non-health requests per minute and each
+room accepts 120 authenticated member POSTs per minute. Windows are fixed and
+reset at restart. Capacity, traffic and long-poll limits return 429. These shared
+limits suit small private groups and are not protection against hostile traffic.
+
+To retire a room, its owner sends `DELETE /rooms/:id/room` with the owner Bearer
+and a JSON body containing `confirm` equal to the full room ID. A mismatch returns
+400 and a non-owner receives 403. Success returns `{"deleted":true}`, removes
+the active file and wakes waiting reads with 404. This cannot remove backups
+or local copies. Restoring an older backup can restore access and deleted rooms.
+
+## Opening an invitation
+
+`GET /rooms/:id` returns the same static HTML instructions for every well-formed ID.
+It never looks up a room, runs client scripts or consumes a token. Only a successful
+join POST redeems the fragment. Treat browser history, clipboard and invite links
+as private. Expired or already-used invitations require a fresh owner invitation.

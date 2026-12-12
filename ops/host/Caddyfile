@@ -1,0 +1,8 @@
+{$MP_DOMAIN} {
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    reverse_proxy relay:8787
+}

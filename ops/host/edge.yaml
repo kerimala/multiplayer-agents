@@ -1,0 +1,22 @@
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      relay:
+        condition: service_healthy
+    environment:
+      MP_DOMAIN: ${MP_DOMAIN:?Set MP_DOMAIN}
+    ports:
+      - "${MP_BIND:-0.0.0.0}:80:80"
+      - "${MP_BIND:-0.0.0.0}:443:443"
+    volumes:
+      - ./ops/host/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - settings:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  certificates:
+  settings:

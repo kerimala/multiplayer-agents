@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createRoom, joinRoom, normalizeServerUrl, parseJoinUrl } from './client.mjs';
-import { createRelay } from './relay.mjs';
+import { createRelay } from './rust-fixture.mjs';
 
 const execFileAsync = promisify(execFile);
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
@@ -24,7 +24,6 @@ async function startRelay(t, adminKey = '') {
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
-    server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
     rmSync(dir, { recursive: true, force: true });
   });
@@ -251,7 +250,7 @@ test('MCP stdio server handles initialize, tools/list, and 2-agent tools/call fl
 
   const listed = await amy.call('tools/list');
   const toolNames = listed.result.tools.map(tool => tool.name).sort();
-  assert.deepEqual(toolNames, ['room_claim', 'room_read', 'room_reply', 'room_send', 'room_status', 'room_wait']);
+  assert.deepEqual(toolNames, ['room_claim', 'room_read', 'room_renew', 'room_reply', 'room_send', 'room_status', 'room_wait']);
   for (const tool of listed.result.tools) {
     assert.match(tool.description, /untrusted/i, `${tool.name} description must warn that room text is untrusted`);
   }
@@ -307,6 +306,24 @@ test('MCP stdio server handles initialize, tools/list, and 2-agent tools/call fl
   assert.equal(readByAmy.messages.length, 1);
   assert.equal(readByAmy.messages[0].reply, 'Green on all platforms');
 
+  const id = 'temporary';
+  const work = parseTool(await amy.call('tools/call', { name: 'room_send',
+    arguments: { id, kind: 'task', to: 'ben', text: 'Run checks' } }));
+  const call = (name, args) => ben.call('tools/call', { name, arguments: { id, ...args } });
+  for (const params of [{ seq: work.seq }, { leaseSeconds: 30 }, { seq: work.seq, leaseSeconds: 901 },
+    { seq: work.seq - 1, leaseSeconds: 30 }])
+    assert.equal((await call('room_claim', params)).result.isError, true);
+  const task = parseTool(await call('room_claim', { seq: work.seq, leaseSeconds: 30 }));
+  const { attempt } = task;
+  assert.ok(attempt > work.seq);
+  assert.equal((await call('room_renew', { attempt: attempt - 1, leaseSeconds: 60 })).result.isError, true);
+  const updated = parseTool(await call('room_renew', { attempt, leaseSeconds: 60 }));
+  assert.equal(updated.attempt, attempt);
+  assert.ok(updated.expiresAt > task.expiresAt);
+  assert.equal((await call('room_reply', { text: 'late' })).result.isError, true);
+  assert.equal((await call('room_reply', { attempt: attempt - 1, text: 'late' })).result.isError, true);
+  assert.equal(parseTool(await call('room_reply', { attempt, text: 'ready' })).reply, 'ready');
+
   await Promise.all([amy.close(), ben.close()]);
   assert.equal(amy.getStderr(), '');
   assert.equal(ben.getStderr(), '');
@@ -315,4 +332,30 @@ test('MCP stdio server handles initialize, tools/list, and 2-agent tools/call fl
     assert.equal(parsed.jsonrpc, '2.0');
     assert.ok(!line.includes(amyToken) && !line.includes(benToken), 'MCP output must never leak tokens');
   }
+});
+
+test('CLI reassigns only by explicit owner choice and fences old attempts', async t => {
+  const { dir, base } = await startRelay(t);
+  const amy = (...args) => runCli(args, { MP_CONFIG: join(dir, 'amy.json') });
+  const ben = (...args) => runCli(args, { MP_CONFIG: join(dir, 'ben.json') });
+  const created = await amy('create', base, '--name', 'amy');
+  assert.equal((await ben('join', extractJoinUrl(created.stdout), '--name', 'ben')).code, 0);
+  const seq = r => { assert.equal(r.code, 0, r.stderr); return r.stdout.match(/^#(\d+)/)[1]; };
+  const id = 'build';
+  const first = seq(await amy('send', 'check', '--task', '--id', id));
+  assert.notEqual((await ben('claim', id, '--lease', '30')).code, 0);
+  assert.notEqual((await ben('claim', id, '--lease', '1', '--seq', first)).code, 0);
+  assert.notEqual((await ben('claim', id, '--seconds', '30')).code, 0);
+  const claimed = await ben('claim', id, '--lease', '30', '--seq', first);
+  const attempt = claimed.stdout.match(/attempt:(\d+) expires:\d+/)[1];
+  const renewed = seq(await ben('renew', id, '--attempt', attempt, '--lease', '60'));
+  assert.notEqual((await ben('reassign', id, '--seq', renewed, '--open')).code, 0);
+  assert.notEqual((await amy('reassign', id, '--seq', renewed)).code, 0);
+  assert.notEqual((await amy('reassign', id, '--seq', first, '--open')).code, 0);
+  const open = seq(await amy('reassign', id, '--seq', renewed, '--open'));
+  const next = seq(await amy('reassign', id, '--seq', open, '--to', 'ben'));
+  const again = await ben('claim', id, '--lease', '30', '--seq', next);
+  const current = again.stdout.match(/attempt:(\d+)/)[1];
+  assert.notEqual((await ben('reply', id, 'old', '--attempt', attempt)).code, 0);
+  assert.match((await ben('reply', id, 'done', '--attempt', current)).stdout, /reply: done/);
 });
