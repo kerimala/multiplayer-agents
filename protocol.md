@@ -86,3 +86,26 @@ Use the JavaScript client functions `claimTask`, `renewTask`, `replyTask` and
 Back up room data before downgrading. Older relays ignore lease metadata and may evict
 unfinished tasks. Expiry cannot undo external side effects. Check any previous work
 before reassigning a task with effects outside the room.
+
+## Private self-hosted instances
+
+`GET /healthz` returns 200 with `{"ok":true}` if the process can access its data directory.
+It discloses no room information. It does not measure free disk space or DNS reachability.
+
+Start the standalone server with `MP_SELF_HOSTED=1`, an HTTPS origin in `BASE_URL`
+(no path or trailing slash), `DATA_DIR` and a randomly generated `MP_ADMIN_KEY` of
+32–128 URL-safe alphanumeric, hyphen or underscore characters. Missing or invalid
+settings stop startup. The admin key authorizes creation only. Distribute individual
+invitations to peers. Use an edge proxy for TLS and traffic controls.
+
+The self-hosted preset allows 100 room files and 64 names per room including owner
+and revoked names. A process accepts 600 non-health requests per minute and each
+room accepts 120 authenticated member POSTs per minute. Windows are fixed and
+reset at restart. Capacity, traffic and long-poll limits return 429. These shared
+limits suit small private groups and are not protection against hostile traffic.
+
+To retire a room, its owner sends `DELETE /rooms/:id/room` with the owner Bearer
+and a JSON body containing `confirm` equal to the full room ID. A mismatch returns
+400 and a non-owner receives 403. Success returns `{"deleted":true}`, removes
+the active file and wakes waiting reads with 404. This cannot remove backups
+or local copies. Restoring an older backup can restore access and deleted rooms.

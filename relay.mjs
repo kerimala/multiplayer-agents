@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, readdirSync, unlinkSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -42,12 +42,34 @@ function waitForChange(events, id, res, deadline) {
   });
 }
 
+// Opt-in for the self-hosted container. Keep loopback development unchanged.
+export function hostSettings(env = process.env) {
+  if (env.MP_SELF_HOSTED === undefined) return {};
+  if (env.MP_SELF_HOSTED !== '1') throw new Error('Expected MP_SELF_HOSTED=1');
+  let url;
+  try { url = new URL(env.BASE_URL); } catch { throw new Error('Set BASE_URL to an HTTPS origin'); }
+  if (url.protocol !== 'https:' || url.origin !== env.BASE_URL || !env.DATA_DIR)
+    throw new Error('Set DATA_DIR and a canonical HTTPS origin without a trailing slash');
+  const adminKey = env.MP_ADMIN_KEY;
+  if (!adminKey || !/^[a-zA-Z0-9_-]{32,128}$/.test(adminKey))
+    throw new Error('Generate a private MP_ADMIN_KEY with at least 32 URL-safe characters');
+  return { dir: env.DATA_DIR, baseUrl: url.origin, adminKey,
+    limits: { rooms: 100, members: 64, requests: 600, writes: 120 } };
+}
+
 export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.multiplayer-agents', 'rooms-v2'),
-  baseUrl = process.env.BASE_URL, adminKey = process.env.MP_ADMIN_KEY } = {}) {
+  baseUrl = process.env.BASE_URL, adminKey = process.env.MP_ADMIN_KEY, limits } = hostSettings()) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const events = new EventEmitter();
   events.setMaxListeners(64);
   const admin = adminKey && hash(adminKey);
+  if (limits) accessSync(dir, constants.R_OK | constants.W_OK | constants.X_OK);
+  const counters = new Map();
+  function count(key, maximum) {
+    const minute = Math.floor(performance.now() / 60000);
+    if (counters.get(key)?.minute !== minute) counters.set(key, { minute, n: 0 });
+    check(++counters.get(key).n <= maximum, 429);
+  }
   const server = createServer(async (req, res) => {
     const send = (body, status = 200) => {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -57,6 +79,11 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
       const { pathname, searchParams } = new URL(req.url, 'http://localhost');
       const post = req.method === 'POST';
       const get = req.method === 'GET';
+      if (get && pathname === '/healthz') {
+        accessSync(dir, constants.R_OK | constants.W_OK | constants.X_OK);
+        return send({ ok: true });
+      }
+      if (limits) count('global', limits.requests);
       const secret = /^Bearer (\S+)$/i.exec(req.headers.authorization)?.[1];
       const create = post && pathname === '/rooms';
       if (create && admin) check(matches(admin, secret), 401);
@@ -72,7 +99,9 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
         return who;
       };
       // Single writer: read the entire request before the synchronous read/change/rename.
-      const body = post ? await readBody(req) : {};
+      const body = post || (req.method === 'DELETE' && path === 'room') ? await readBody(req) : {};
+      if (create && limits)
+        check(readdirSync(dir).filter(f => /^[a-f0-9]{32}\.json$/.test(f)).length < limits.rooms, 429);
       const room = create ? { seq: 0, messages: [], members: [], invites: [] } : load();
       function save(result, status = 200, wake = false) {
         writeFileSync(file + '.tmp', JSON.stringify(room), { mode: 0o600 });
@@ -98,6 +127,7 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
         const i = room.invites.findIndex(i => i.expires > Date.now() && matches(i.key, body.inviteToken));
         check(i >= 0, 401);
         check(valid(body.name));
+        if (limits) check(room.members.length < limits.members, 429);
         check(!room.members.some(m => m.name === body.name), 409);
         const key = token();
         room.invites.splice(i, 1);
@@ -106,10 +136,19 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
       }
 
       const who = member(room);
+      if (limits && post) count(roomId, limits.writes);
+      if (req.method === 'DELETE' && path === 'room') {
+        check(who.name === room.owner, 403);
+        check(body.confirm === roomId);
+        unlinkSync(file);
+        counters.delete(roomId);
+        events.emit(roomId);
+        return send({ deleted: true });
+      }
       const name = who.name;
       for (const field of ['from', 'name', 'by']) check(body[field] === undefined || body[field] === name, 403);
       if (post && path === 'invites') {
-        check(name === room.owner, 403);
+        check(who.name === room.owner, 403);
         return save(invite(), 201);
       }
       if (req.method === 'DELETE' && path.startsWith('members/')) {
@@ -179,7 +218,7 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
         return body.leaseSeconds * 1000;
       };
       if (action === 'reassign') {
-        check(name === room.owner, 403);
+        check(who.name === room.owner, 403);
         check(open(m) && body.seq === m.seq, 409);
         check(body.to === null || room.members.some(p => p.name === body.to && p.key));
         m.to = body.to;
@@ -214,7 +253,7 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
       req.resume();
       const status = error?.code === 'ENOENT' ? 404 : Number.isInteger(error) ? error : 500;
       const errors = { 400: 'Invalid request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not found',
-        409: 'Conflict', 413: 'Payload too large', 429: 'Too many waits', 500: 'Storage error' };
+        409: 'Conflict', 413: 'Payload too large', 429: 'Relay limit reached', 500: 'Storage error' };
       send({ error: errors[status] }, status);
     }
   });
