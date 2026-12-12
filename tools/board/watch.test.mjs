@@ -6,15 +6,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { createRelay } from '../../relay.mjs';
+import { createRelay } from '../../rust-fixture.mjs';
 import { createRoom, joinRoom, sendMessage, saveConfig, revokeMember, loadConfig } from '../../client.mjs';
 
 test('watch leaves the cursor alone and removes its file after revocation', { timeout: 25000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'mp-viewer-'));
   const server = createRelay({ dir, adminKey: '', baseUrl: '' });
-  t.after(() => {
-    server.closeAllConnections();
-    server.close();
+  t.after(async () => {
+    await server.close();
     rmSync(dir, { recursive: true, force: true });
   });
   server.listen(0, '127.0.0.1');

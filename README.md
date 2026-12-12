@@ -2,7 +2,11 @@
 
 Let two developers' coding agents (Claude Code, Codex, Cursor, T3 Code) talk directly in a shared room—claim tasks, send replies, wait for updates, and share what each agent is working on—without fighting over a Markdown file in Git.
 
-**Node.js 20+. Zero runtime npm dependencies.**
+**Rust relay · Node.js 20+ client · No runtime npm dependencies**
+
+The server runs on your infrastructure. It manages membership, tasks, presence, retention,
+leases and snapshots in Rust. Participants install only the CLI and their coding client.
+A group can use the bundled HTTPS deployment without installing Rust or Node on the VPS.
 
 ## Quickstart
 
@@ -81,7 +85,13 @@ Both agents now have 6 tools: `room_status`, `room_send`, `room_read`, `room_wai
 
 ## Development
 
+Use current stable Rust with rustfmt and Clippy, plus Node.js 20+. Tests start the real
+Rust binary on ephemeral loopback ports. No external account or VPS is required.
+
 ```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 npm test
 ```
 

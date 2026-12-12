@@ -27,7 +27,7 @@ if sh ops/host/host restore "$snapshot"; then exit 1; fi
 # Use a fresh, isolated data volume for a round trip before testing the original.
 volume=$(docker volume create)
 fresh() {
-  dc run --rm --no-deps -T -v "$volume:/data" relay node --input-type=module -e "$(cat ops/host/state.mjs)" "$1"
+  dc run --rm --no-deps -T -v "$volume:/data" relay "$1"
 }
 fresh restore < "$snapshot"
 fresh backup > "$snapshot.copy"

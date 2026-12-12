@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createRoom, joinRoom, normalizeServerUrl, parseJoinUrl } from './client.mjs';
-import { createRelay } from './relay.mjs';
+import { createRelay } from './rust-fixture.mjs';
 
 const execFileAsync = promisify(execFile);
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
@@ -24,7 +24,6 @@ async function startRelay(t, adminKey = '') {
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
-    server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
     rmSync(dir, { recursive: true, force: true });
   });

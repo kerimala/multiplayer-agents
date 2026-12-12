@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRelay } from '../../relay.mjs';
+import { createRelay } from '../../rust-fixture.mjs';
 import { createRoom, joinRoom, claimTask, replyTask } from '../../client.mjs';
 import { validate, publish, suggest, assess, assignment } from './plan.mjs';
 
@@ -24,7 +24,7 @@ test('publish on explicit selection and gate dependencies on exact accepted repl
   const server = createRelay({ dir, adminKey: '', baseUrl: '' });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => { server.closeAllConnections(); server.close(); rmSync(dir, { recursive: true, force: true }); });
+  t.after(async () => { await server.close(); rmSync(dir, { recursive: true, force: true }); });
   const serverUrl = 'http://127.0.0.1:' + server.address().port;
   const { roomId, ownerToken, joinUrl } = await createRoom(serverUrl, { name: 'amy' });
   const cfg = { serverUrl, roomId, name: 'amy', token: ownerToken };

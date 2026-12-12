@@ -1,3 +1,4 @@
+import { binary } from '../../rust-fixture.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -9,13 +10,12 @@ test('offline snapshots detect damage and refuse to overwrite live data', t => {
   const dir = mkdtempSync(join(tmpdir(), 'mp-store-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const target = join(dir, 'restored');
-  const program = readFileSync(new URL('./state.mjs', import.meta.url), 'utf8');
-  const run = (action, input, folder = dir) => spawnSync(process.execPath,
-    ['--input-type=module', '-e', program, action], { input, encoding: 'utf8',
-      env: { ...process.env, DATA_DIR: folder } });
+  const run = (action, input, folder = dir) => spawnSync(binary,
+    [action], { input, encoding: 'utf8',
+    env: { ...process.env, DATA_DIR: folder } });
   const file = 'a'.repeat(32) + '.json';
   const data = JSON.stringify({ seq: 2, owner: 'amy', members: [{ name: 'amy', key: 'synthetic' }],
-    invites: [], messages: [{ text: 'synthetic room content' }] });
+    invites: [], messages: [{ seq: 2, id: 'm', from: 'amy', kind: 'message', text: 'synthetic room content', to: null, owner: null, reply: null }] });
   writeFileSync(join(dir, file), data);
   const { status, stdout } = run('backup');
   assert.equal(status, 0);
@@ -29,6 +29,6 @@ test('offline snapshots detect damage and refuse to overwrite live data', t => {
   assert.notEqual(run('restore', stdout).status, 0);
   mkdirSync(target);
   assert.equal(run('restore', stdout, target).status, 0);
-  assert.equal(readFileSync(join(target, file), 'utf8'), data);
+  assert.deepEqual(JSON.parse(readFileSync(join(target, file), 'utf8')), JSON.parse(data));
   assert.notEqual(run('restore', stdout, target).status, 0);
 });

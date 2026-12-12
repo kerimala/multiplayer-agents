@@ -94,3 +94,22 @@ room shape, count and a SHA-256 digest. It cannot authenticate the backup's orig
    `sh ops/host/host up` and check HTTPS, membership and a synthetic task exchange.
 4. To abort the rehearsal, stop the isolated instance. The original host and volumes
    remain intact. Record the last successful restore and repeat before major changes.
+
+## Rust server migration
+
+The image compiles the locked Cargo graph in a builder stage. Only the Rust executable
+and base operating system are in the runtime image. The binary embeds the invitation
+page, checks its own HTTP health and handles snapshot commands. The CLI, agent adapters
+and browser renderer run on participant machines. Use a single local filesystem
+with atomic rename and advisory locking. Keep configuration and exported files
+outside the data directory. The dedicated volume uses UID and GID 1000.
+
+The prior Node rooms-v2 JSON store and mp-rooms-1 backups are the migration input.
+This does not import historical SSH replay or inbox recordings. Start that trial with
+a separate hostname and empty volume. Never repurpose the old service directory.
+
+For an existing rooms-v2 installation, stop the writer, keep the current commit
+and private settings, take and verify an offline backup, then restore to a fresh
+isolated target. Before switching traffic, exercise an existing identity and a
+leased task in a synthetic room. Stop the new writer before rollback. Preserve
+post-cutover data and reconcile changes before restoring any older copy.

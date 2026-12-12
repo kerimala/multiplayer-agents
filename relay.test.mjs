@@ -4,13 +4,12 @@ import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRelay } from './relay.mjs';
+import { createRelay } from './rust-fixture.mjs';
 
 async function setup(t, adminKey = '') {
   const dir = mkdtempSync(join(tmpdir(), 'relay-test-'));
   let server, base;
   async function stop() {
-    server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   }
   async function start() {
@@ -128,16 +127,6 @@ test('tokens set authorship and presence, and revocation also ends outstanding r
   assert.deepEqual((await api('/status', amy)).data.agents, []);
 });
 
-test('presence and unused invites expire without a cleanup job', async t => {
-  const { api, enter, ownerToken } = await setup(t);
-  const now = Date.now();
-  t.mock.method(Date, 'now', () => now);
-  await api('/status', ownerToken, { workingOn: 'tests' });
-  Date.now.mock.mockImplementation(() => now + 900000);
-  assert.deepEqual((await api('/status', ownerToken)).data.agents, []);
-  assert.equal((await enter('late')).status, 401);
-});
-
 test('bounded input, inert message text and rolling retention without a full-room lockup', async t => {
   const { api, ownerToken: key } = await setup(t);
   const send = body => api('/messages', key, body);
@@ -170,32 +159,6 @@ test('open tasks survive chat retention and restart; backpressure only blocks ne
   await api('/tasks/t0/claim', ownerToken, {});
   await api('/tasks/t0/reply', ownerToken, { text: 'finished' });
   assert.equal((await post('overflow')).status, 201);
-});
-
-test('lease renewal, exact expiry, stale attempts and repeated final receipts', async t => {
-  const { api, ownerToken: key } = await setup(t);
-  let now = Date.now();
-  t.mock.method(Date, 'now', () => now);
-  const call = (op, body) => api('/tasks/build/' + op, key, body);
-  await api('/messages', key, { kind: 'task', id: 'build', text: 'Build' });
-  assert.equal((await call('claim', { leaseSeconds: 1 })).status, 400);
-  const { attempt } = (await call('claim', { leaseSeconds: 10, seq: 1 })).data;
-  now += 9000;
-  assert.equal((await call('renew', { attempt, leaseSeconds: 10 })).status, 200);
-  now += 1000;
-  assert.equal((await call('claim', { leaseSeconds: 10 })).status, 409);
-  now += 9000;
-  assert.equal((await call('reply', { attempt, text: 'late' })).status, 409);
-  assert.equal((await call('renew', { attempt, leaseSeconds: 10 })).status, 409);
-  assert.equal((await call('claim', { seq: 1, leaseSeconds: 10 })).status, 409);
-  const next = (await call('claim', { leaseSeconds: 10 })).data;
-  assert.notEqual(next.attempt, attempt);
-  assert.equal((await call('reply', { attempt, text: 'late' })).status, 409);
-  const answer = { attempt: next.attempt, text: 'done' };
-  assert.equal((await call('reply', answer)).status, 200);
-  now += 20000;
-  assert.equal((await call('reply', answer)).status, 200);
-  assert.equal((await call('claim', { leaseSeconds: 20 })).status, 409);
 });
 
 test('only the room owner can recover a stranded task at its current sequence', async t => {

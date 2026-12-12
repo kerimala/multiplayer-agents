@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { existsSync, realpathSync } from 'node:fs';
@@ -10,7 +10,6 @@ import {
   sendMessage, setStatus,
 } from './client.mjs';
 import { startMcpServer } from './mcp.mjs';
-import { createRelay } from './relay.mjs';
 
 const VALUE_FLAGS = new Set(['name', 'to', 'id', 'after', 'seconds']);
 const BOOL_FLAGS = new Set(['task', 'help']);
@@ -92,19 +91,14 @@ async function run(argv) {
   if (flags.help) { console.log(USAGE); return 0; }
 
   if (cmd === 'serve') {
-    const host = process.env.HOST || '127.0.0.1';
-    const server = createRelay();
-    await new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(Number(process.env.PORT || 8787), host, () => {
-        const displayHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
-        process.stderr.write(`Relay listening on http://${displayHost}:${server.address().port}\n`);
-        const stop = () => { server.closeAllConnections(); server.close(() => resolve()); };
-        process.once('SIGINT', stop);
-        process.once('SIGTERM', stop);
-      });
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.env.MP_RELAY_BIN || 'mp-relay', ['serve'], { stdio: 'inherit' });
+      const stop = () => child.kill();
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      child.once('error', () => reject(new Error('Install the Rust mp-relay binary or set MP_RELAY_BIN.')));
+      child.once('close', (code, signal) => resolve(signal ? 1 : code));
     });
-    return 0;
   }
   if (cmd === 'mcp') { await startMcpServer(); return 0; }
 

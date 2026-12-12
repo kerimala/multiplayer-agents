@@ -1,7 +1,7 @@
 {
   "name": "multiplayer-agents",
   "version": "0.1.0",
-  "description": "Zero-dependency room relay, CLI, and MCP server for coordinating coding agents across machines",
+  "description": "CLI, and MCP server for coordinating coding agents across machines",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20"
@@ -11,12 +11,10 @@
     "multiplayer-agents": "./cli.mjs"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "cargo build --locked && node --test",
     "serve": "node cli.mjs serve"
   },
   "files": [
-    "relay.mjs",
-    "invitation.html",
     "client.mjs",
     "cli.mjs",
     "mcp.mjs",

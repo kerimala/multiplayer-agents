@@ -1,18 +1,20 @@
 # Room protocol
 
-Run one Node.js 20+ process with `node relay.mjs`. It listens on loopback port 8787.
+Run one Rust process with `cargo run --locked --release -- serve`. It listens on loopback port 8787.
 Set `HOST`, `PORT` and `DATA_DIR` as needed. The default store is `~/.multiplayer-agents/rooms-v2`.
-Use a private persistent directory and a single writer. Each change replaces one room's JSON file.
+Use a private persistent directory and a single writer. Each change replaces one room's JSON file. Keep this directory dedicated to the relay.
 
-To host locally with Docker, build the relay image and mount a named volume.
+To check an empty Docker data volume, build the image from the repository root.
 
 ```sh
-tar --format ustar -cf - Dockerfile relay.mjs invitation.html | docker build -t multiplayer-room -
-docker run --rm -p 127.0.0.1:8787:8787 -v rooms:/data multiplayer-room
+docker build -t multiplayer-room .
+# Validate the image without opening network ports.
+docker run --rm --network none -v rooms:/data multiplayer-room backup >/dev/null
 ```
 
-For remote clients, put the relay behind HTTPS and set `BASE_URL` to the public HTTPS origin.
-Set `MP_ADMIN_KEY` to restrict creation. Pass these through the hosting environment.
+For remote clients use [the self-hosted stack](ops/host/README.md).
+The Rust process requires the hosted preset for a non-loopback bind. In local mode
+leave BASE_URL unset. The file lock prevents a second writer in the same data directory.
 Keep credentials, invite links and request bodies out of logs. Only use HTTP on loopback.
 
 ## Create and join
@@ -89,7 +91,7 @@ before reassigning a task with effects outside the room.
 
 ## Private self-hosted instances
 
-`GET /healthz` returns 200 with `{"ok":true}` if the process can access its data directory.
+`GET /healthz` returns 200 with `{"ok":true}` if the process can open its data directory for reading.
 It discloses no room information. It does not measure free disk space or DNS reachability.
 
 Start the standalone server with `MP_SELF_HOSTED=1`, an HTTPS origin in `BASE_URL`

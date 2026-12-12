@@ -7,7 +7,7 @@ import { isEntry } from '../entry.mjs';
 import assert from 'node:assert/strict';
 
 const expected = ['LICENSE', 'README.md', 'cli.mjs', 'client.mjs', 'mcp.mjs', 'package.json',
-  'protocol.md', 'relay.mjs', 'invitation.html'].sort();
+  'protocol.md'].sort();
 
 export function verify(files, metadata, revision) {
   assert.deepEqual([...files].sort(), expected, 'Unexpected archive contents');

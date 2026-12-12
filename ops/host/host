@@ -25,7 +25,7 @@ compose() {
   docker compose -p mp-rooms --env-file "$config" -f compose.yaml -f "ops/host/$mode.yaml" "$@"
 }
 state() {
-  compose run --rm --no-deps -T relay node --input-type=module -e "$(cat ops/host/state.mjs)" "$1"
+  compose run --rm --no-deps -T relay "$1"
 }
 offline() {
   running=$(compose ps --status running -q relay)
