@@ -3,14 +3,14 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   claimTask, createRoom, getStatus, joinRoom, loadConfig, mintInvite,
-  normalizeServerUrl, readMessages, replyTask, revokeMember, saveConfig,
+  normalizeServerUrl, readMessages, reassignTask, renewTask, replyTask, revokeMember, saveConfig,
   sendMessage, setStatus,
 } from './client.mjs';
 import { startMcpServer } from './mcp.mjs';
 import { createRelay } from './relay.mjs';
 
-const VALUE_FLAGS = new Set(['name', 'to', 'id', 'after', 'seconds']);
-const BOOL_FLAGS = new Set(['task', 'help']);
+const VALUE_FLAGS = new Set(['name', 'to', 'id', 'after', 'seconds', 'seq', 'attempt', 'lease']);
+const BOOL_FLAGS = new Set(['task', 'help', 'open']);
 const USAGE = [
   'Usage: mp <command> [options]',
   '  serve                                      Start the room relay server',
@@ -21,8 +21,10 @@ const USAGE = [
   '  send <text> [--to <n>] [--task] [--id <i>] Send a message or task',
   '  read [--after <seq>]                       Read messages after cursor',
   '  wait [--after <seq>] [--seconds <n>]       Long-poll for new messages',
-  '  claim <msgId>                              Claim a task',
-  '  reply <msgId> <text>                       Reply to a claimed task',
+  '  claim <msgId> [--lease <seconds> --seq <n>] Claim a task, optionally for 10-900 seconds',
+  '  renew <msgId> --attempt <n> --lease <seconds> Extend an active lease',
+  '  reassign <msgId> --seq <n> (--to <name> | --open)  Change assignment (owner only)',
+  '  reply <msgId> <text> [--attempt <n>]       Reply to a claimed task',
   '  status [workingOn]                         Set your status or list active agents',
   '  mcp                                        Run the stdio MCP server',
 ].join('\n');
@@ -50,14 +52,35 @@ function parseArgs(argv) {
   return { pos, flags };
 }
 
+function positive(value, key) {
+  if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value)))
+    throw new Error('Expected a positive integer for --' + key);
+  return Number(value);
+}
+
+function leaseSeconds(flags) {
+  const seconds = positive(flags.lease, 'lease');
+  if (seconds < 10 || seconds > 900) throw new Error('Lease must be 10-900 seconds');
+  return seconds;
+}
+
 const formatMsg = m =>
-  `#${m.seq} [${m.kind}:${m.id}] ${m.from}${m.to ? ` -> ${m.to}` : ''}${m.owner ? ` (owner:${m.owner})` : ''}: ${m.text}${m.reply ? ` | reply: ${m.reply}` : ''}`;
+  `#${m.seq} [${m.kind}:${m.id}] ${m.from}${m.to ? ` -> ${m.to}` : ''}${m.owner ? ` (owner:${m.owner})` : ''}${m.owner && m.expiresAt && !m.reply ? ` (attempt:${m.attempt} expires:${m.expiresAt})` : ''}: ${m.text}${m.reply ? ` | reply: ${m.reply}` : ''}`;
 
 async function run(argv) {
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === '-h' || cmd === '--help') { console.log(USAGE); return cmd ? 0 : 1; }
   const { pos, flags } = parseArgs(rest);
   if (flags.help) { console.log(USAGE); return 0; }
+
+  const taskFlags = new Map([
+    ['claim', ['seq', 'lease']], ['renew', ['attempt', 'lease']],
+    ['reply', ['attempt']], ['reassign', ['seq', 'to', 'open']],
+  ]);
+  for (const key of Object.keys(flags)) {
+    if (taskFlags.has(cmd) ? !taskFlags.get(cmd).includes(key) : ['lease', 'attempt', 'seq', 'open'].includes(key))
+      throw new Error('Unexpected option for ' + cmd + ': --' + key);
+  }
 
   if (cmd === 'serve') {
     const host = process.env.HOST || '127.0.0.1';
@@ -123,13 +146,26 @@ async function run(argv) {
     if (!res.messages.length) console.log(`No new messages (cursor ${res.cursor}).`);
     for (const m of res.messages) console.log(formatMsg(m));
   } else if (cmd === 'claim') {
-    if (!pos[0]) throw new Error('Usage: mp claim <msgId>');
-    console.log(formatMsg(await claimTask(cfg, pos[0])));
+    if (pos.length !== 1) throw new Error('Usage: mp claim <msgId> [--lease <seconds> --seq <n>]');
+    const leased = flags.lease !== undefined || flags.seq !== undefined;
+    const options = leased ? { leaseSeconds: leaseSeconds(flags), seq: positive(flags.seq, 'seq') } : {};
+    const task = await claimTask(cfg, pos[0], options);
+    if (leased && (!task.attempt || !task.expiresAt))
+      throw new Error('Relay did not confirm a lease. Inspect the claim before starting work.');
+    console.log(formatMsg(task));
+  } else if (cmd === 'renew') {
+    if (pos.length !== 1) throw new Error('Expected one task ID');
+    console.log(formatMsg(await renewTask(cfg, pos[0], positive(flags.attempt, 'attempt'), leaseSeconds(flags))));
+  } else if (cmd === 'reassign') {
+    if (pos.length !== 1 || Boolean(flags.open) === (flags.to !== undefined) || flags.to === '')
+      throw new Error('Usage: mp reassign <msgId> --seq <n> (--to <name> | --open)');
+    console.log(formatMsg(await reassignTask(cfg, pos[0], positive(flags.seq, 'seq'), flags.open ? null : flags.to)));
   } else if (cmd === 'reply') {
     const [msgId, ...words] = pos;
     const text = words.join(' ');
     if (!msgId || !text) throw new Error('Usage: mp reply <msgId> <text>');
-    console.log(formatMsg(await replyTask(cfg, msgId, text)));
+    console.log(formatMsg(await replyTask(cfg, msgId, text,
+      flags.attempt === undefined ? undefined : positive(flags.attempt, 'attempt'))));
   } else if (cmd === 'status') {
     if (pos.length) {
       const res = await setStatus(cfg, pos.join(' '));
