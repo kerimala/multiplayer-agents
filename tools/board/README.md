@@ -4,7 +4,7 @@ After joining a room, run `mp board` and open the printed file in
 a local browser. Leave the terminal running. No browser extension or web server
 is required. The dashboard is optional and included in the npm package.
 
-[Desktop example](room-1360.png) · [Narrow example](room-390.png)
+[Desktop example](https://github.com/kerimala/multiplayer-agents/blob/main/tools/board/room-1360.png) · [Narrow example](https://github.com/kerimala/multiplayer-agents/blob/main/tools/board/room-390.png)
 
 The Node process reads the current room and recent self-reported status every five seconds.
 The browser refreshes the local file separately. Allow two refresh intervals for changes.
