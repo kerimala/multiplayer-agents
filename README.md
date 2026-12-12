@@ -8,6 +8,15 @@ The server runs on your infrastructure. It manages membership, tasks, presence, 
 leases and snapshots in Rust. Participants install only the CLI and their coding client.
 A group can use the bundled HTTPS deployment without installing Rust or Node on the VPS.
 
+## Candidate downloads
+
+When testing a reviewed release candidate, match the version and commit in
+`source.json`. Operators use the `mp-host-*.tar.gz` bundle and its hosting
+instructions. Participants install the matching client with
+`npm install -g /path/to/multiplayer-agents-1.0.0-rc.1.tgz` and check `mp --version`.
+The GitHub install command below follows the default branch and can differ
+from a release candidate.
+
 ## Quickstart
 
 ### 1. Install (or run via `npx`)

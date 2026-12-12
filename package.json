@@ -1,7 +1,7 @@
 {
   "name": "multiplayer-agents",
-  "version": "0.1.0",
-  "description": "CLI, and MCP server for coordinating coding agents across machines",
+  "version": "1.0.0-rc.1",
+  "description": "CLI and MCP adapter for coordinating coding agents across machines",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20"
