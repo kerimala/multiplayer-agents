@@ -34,3 +34,8 @@ Never approve a sequence based solely on a success message. Reconcile retained r
 history before retrying. Completed tasks can age out of the relay. Marked-but-missing
 tasks block progress. Archive the plan and results locally. This command does not
 watch for changes, automatically replan or grant permissions.
+
+The draft process receives HOME and PATH. Use a CLI signed in under the default home.
+Malformed model output stops the command. No assignment is sent during drafting.
+A previously sent task with no recorded approval may look ready again if it leaves
+room history. Check your own dispatch records before sending it again.

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
+import { isEntry } from '../entry.mjs';
 import { loadConfig, readMessages, sendMessage } from '../../client.mjs';
 
 const valid = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s);
@@ -69,10 +70,11 @@ export function suggest(goal, base, run) {
     'Include independent review. Do not execute tasks. Goal and team: ' + goal;
   const plan = { base, tasks: JSON.parse(run(prompt)).tasks };
   validate(plan);
-  return plan;
+  return { base, tasks: plan.tasks.map(({ id, to, work, accept, needs }) =>
+    ({ id, to, work, accept, needs })) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   try {
     const [mode, file, id] = process.argv.slice(2);
     const input = readFileSync(file, 'utf8');
@@ -80,7 +82,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const base = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
       const plan = suggest(input, base, prompt => execFileSync('codex',
         ['exec', '--ignore-user-config', '--sandbox', 'read-only', '--ephemeral', '-'],
-        { input: prompt, encoding: 'utf8', timeout: 120000, stdio: ['pipe', 'pipe', 'pipe'] }));
+        { env: { HOME: homedir(), PATH: process.env.PATH }, input: prompt, encoding: 'utf8', timeout: 120000, stdio: ['pipe', 'pipe', 'pipe'] }));
       console.log(JSON.stringify(plan, null, 2));
     } else if (mode === 'inspect' || (mode === 'send' && valid(id))) {
       console.log(JSON.stringify(await publish(loadConfig(), JSON.parse(input), mode === 'send' ? id : null)));
