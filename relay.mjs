@@ -146,9 +146,12 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
         }
         return send({ messages: current.messages.filter(m => m.seq > after), cursor: current.seq });
       }
+      const open = m => m.kind === 'task' && m.reply === null;
       function update(message, status = 200) {
         message.seq = ++room.seq;
-        room.messages = room.messages.filter(m => m.id !== message.id).slice(-499);
+        const previous = room.messages.filter(m => m.id !== message.id);
+        const firstRecent = previous.length - 499;
+        room.messages = previous.filter((m, i) => i >= firstRecent || open(m));
         room.messages.push(message);
         save(message, status, true);
       }
@@ -161,22 +164,50 @@ export function createRelay({ dir = process.env.DATA_DIR || join(homedir(), '.mu
           check(prior.from === name && prior.to === to && prior.kind === kind && prior.text === body.text, 409);
           return send(prior);
         }
+        if (kind === 'task') check(room.messages.filter(open).length < 500, 409);
         return update({ id, from: name, to, kind, text: body.text, owner: null, reply: null }, 201);
       }
-      const task = /^tasks\/([^/]+)\/(claim|reply)$/.exec(path);
+      const task = /^tasks\/([^/]+)\/(claim|renew|reassign|reply)$/.exec(path);
       check(post && task, 404);
       const m = room.messages.find(m => m.id === task[1]);
       check(m?.kind === 'task', 404);
-      if (task[2] === 'claim') {
+      const action = task[2];
+      const now = Date.now();
+      const expired = m.expiresAt !== undefined && m.expiresAt <= now;
+      const duration = () => {
+        check(Number.isInteger(body.leaseSeconds) && body.leaseSeconds >= 10 && body.leaseSeconds <= 900);
+        return body.leaseSeconds * 1000;
+      };
+      if (action === 'reassign') {
+        check(name === room.owner, 403);
+        check(open(m) && body.seq === m.seq, 409);
+        check(body.to === null || room.members.some(p => p.name === body.to && p.key));
+        m.to = body.to;
+        m.owner = null;
+        delete m.expiresAt;
+        // Never allow a late, unversioned reply to complete a new assignment.
+        m.requiresLease = true;
+      } else if (action === 'claim') {
         check(!m.to || m.to === name, 403);
-        check(!m.owner, 409);
+        check(open(m) && (!m.owner || expired), 409);
+        if (body.seq !== undefined) check(body.seq === m.seq, 409);
+        if (m.requiresLease || m.attempt !== undefined || body.leaseSeconds !== undefined) {
+          m.expiresAt = now + duration();
+          m.attempt = room.seq + 1;
+        }
         m.owner = name;
       } else {
         check(m.owner === name, 403);
-        check(text(body.text));
-        if (m.reply === body.text) return send(m);
-        check(!m.reply, 409);
-        m.reply = body.text;
+        if (m.attempt !== undefined) check(body.attempt === m.attempt, 409);
+        if (action === 'renew') {
+          check(open(m) && m.attempt !== undefined && !expired, 409);
+          m.expiresAt = now + duration();
+        } else {
+          check(text(body.text));
+          if (m.reply === body.text) return send(m);
+          check(open(m) && !expired, 409);
+          m.reply = body.text;
+        }
       }
       return update(m);
     } catch (error) {
