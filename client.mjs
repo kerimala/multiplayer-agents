@@ -136,14 +136,30 @@ export async function readMessages(cfg, { after = 0, wait = 0 } = {}) {
   });
 }
 
-export async function claimTask(cfg, msgId) {
+export async function claimTask(cfg, msgId, { leaseSeconds, seq } = {}) {
   assertId(msgId, 'message id');
-  return request(cfg.serverUrl, `${roomBase(cfg)}/tasks/${msgId}/claim`, { method: 'POST', token: cfg.token, body: {} });
+  return request(cfg.serverUrl, `${roomBase(cfg)}/tasks/${msgId}/claim`, {
+    method: 'POST', token: cfg.token, body: { leaseSeconds, seq },
+  });
 }
 
-export async function replyTask(cfg, msgId, text) {
+export async function renewTask(cfg, msgId, attempt, leaseSeconds) {
   assertId(msgId, 'message id');
-  return request(cfg.serverUrl, `${roomBase(cfg)}/tasks/${msgId}/reply`, { method: 'POST', token: cfg.token, body: { text } });
+  return request(cfg.serverUrl, `${roomBase(cfg)}/tasks/${msgId}/renew`, {
+    method: 'POST', token: cfg.token, body: { attempt, leaseSeconds },
+  });
+}
+
+export async function reassignTask(cfg, msgId, seq, to) {
+  assertId(msgId, 'message id');
+  return request(cfg.serverUrl, `${roomBase(cfg)}/tasks/${msgId}/reassign`, {
+    method: 'POST', token: cfg.token, body: { seq, to },
+  });
+}
+
+export async function replyTask(cfg, msgId, text, attempt) {
+  assertId(msgId, 'message id');
+  return request(cfg.serverUrl, `${roomBase(cfg)}/tasks/${msgId}/reply`, { method: 'POST', token: cfg.token, body: { text, attempt } });
 }
 
 export async function setStatus(cfg, workingOn) {
